@@ -1,0 +1,259 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, kpi, cine %}
+{% block content %}
+{% set money = '{:,.0f}' %}
+{% set tile_icons = {'animals':'paw','enclosures':'fence','health':'pulse','feeding':'utensils','staff':'user','visitors':'users','tickets':'ticket','inventory':'box','maintenance':'wrench','breeding':'heart','transfers':'swap','deaths':'leaf','expenses':'wallet'} %}
+
+{% set ns = namespace(n=0) %}
+{% for c, ks in (cats or {}).items() %}{% set ns.n = ns.n + ks.values()|sum %}{% endfor %}
+{% set animals_total = ns.n %}
+
+<!-- ============ HERO ============ -->
+<section class="hero-banner" data-hero aria-label="Welcome">
+  {{ cine() }}
+  <div class="slide on">
+    <span class="eyebrow">Welcome back, {{ session.user }}</span>
+    <h1>Welcome to<br>FunJoy Zoo</h1>
+    <p>Together for a greener tomorrow. Every animal, visitor and record, cared for in one place.</p>
+    <div class="acts">
+      <a class="btn" href="{{ url_for('zoo_map') }}">{{ icon('map') }}Open the zoo map</a>
+      <a class="btn glass" href="{{ url_for('zoo_timings') }}">{{ icon('clock') }}Zoo timings</a>
+    </div>
+  </div>
+  <div class="slide">
+    <span class="eyebrow">Today &middot; {{ day.label }}</span>
+    <h1>{% if day.open %}We are open<br>today{% else %}Closed<br>today{% endif %}</h1>
+    <p>{% if day.open %}Gates open {{ day.open_time }} to {{ day.close_time }}. {{ animals_total }} animals are in our care.{% else %}{{ day.reason }}{% endif %}</p>
+    <div class="acts">
+      {% if cats %}<a class="btn" href="{{ url_for('list_view', module='animals') }}">{{ icon('paw') }}See the animals</a>{% endif %}
+    </div>
+  </div>
+  <div class="slide">
+    <span class="eyebrow">{% if biz %}Today's figures{% else %}Your day{% endif %}</span>
+    {% if biz %}
+    <h1>{{ biz.tickets }} tickets<br>&#8377;{{ money.format(biz.revenue) }}</h1>
+    <p>{{ biz.online }} booked online and {{ biz.offline }} booked offline so far today.</p>
+    <div class="acts"><a class="btn" href="{{ url_for('reports') }}">{{ icon('chart') }}Open reports</a></div>
+    {% else %}
+    <h1>Care. Feed.<br>Protect.</h1>
+    <p>See the duties assigned to you and keep every animal healthy and fed on time.</p>
+    {% if session.role == 'staff' %}<div class="acts"><a class="btn" href="{{ url_for('my_tasks') }}">{{ icon('clipboard') }}My daily tasks</a></div>{% endif %}
+    {% endif %}
+  </div>
+  <button type="button" class="arrow l" aria-label="Previous slide">{{ icon('chevron', 'sm') }}</button>
+  <button type="button" class="arrow r" aria-label="Next slide">{{ icon('chevron', 'sm') }}</button>
+  <div class="dots"><i class="on"></i><i></i><i></i></div>
+</section>
+
+<!-- ============ INFO STRIP ============ -->
+<div class="strip">
+  <a class="o" href="{{ url_for('zoo_timings') }}"><span class="ring">{{ icon('clock') }}</span><span><b>{{ 'Open Today' if day.open else 'Closed Today' }}</b><small>{% if day.open %}{{ day.open_time }} – {{ day.close_time }}{% else %}{{ day.reason }}{% endif %}</small></span></a>
+  <a class="g" href="{{ url_for('zoo_map') }}"><span class="ring">{{ icon('map') }}</span><span><b>Zoo Map</b><small>Find your way around</small></span></a>
+  <a class="y" href="{{ url_for('list_view', module='animals') if 'animals' in modules else url_for('memorial') }}"><span class="ring">{{ icon('paw') }}</span><span><b>{{ 'Animals' if 'animals' in modules else 'In Memoriam' }}</b><small>{{ animals_total }} in our care</small></span></a>
+  <a class="b" href="{{ url_for('feedback_list') }}"><span class="ring">{{ icon('star') }}</span><span><b>Feedback</b><small>What visitors say</small></span></a>
+</div>
+
+{% if cats %}
+<div class="sec-title"><h2>Welcome to FunJoy Zoo</h2>
+  <p>Every animal, visitor and record, cared for in one place.</p></div>
+<div class="zones">
+  {% for c, ks in cats.items() %}
+  <a class="zone" href="{{ url_for('list_view', module='animals', category=c) }}">
+    <div class="pic {{ 'w' if c == 'Wild' else 'd' }}">{{ icon('paw') }}</div>
+    <h4>{{ c }} Animals</h4>
+    <p>{{ ks['Animal'] }} animals &middot; {{ ks['Bird'] }} birds</p>
+  </a>
+  {% endfor %}
+  <a class="zone" href="{{ url_for('zoo_map') }}">
+    <div class="pic o">{{ icon('map') }}</div>
+    <h4>Zoo Map</h4>
+    <p>Enclosures, paths and facilities on one map.</p>
+  </a>
+</div>
+{% endif %}
+
+<div class="dtabs" role="tablist">
+  <button type="button" class="dtab on" data-t="overview">Overview</button>
+  <button type="button" class="dtab" data-t="records">Records</button>
+  <button type="button" class="dtab" data-t="charts">Charts</button>
+</div>
+
+<!-- ============ OVERVIEW ============ -->
+<section class="pane" id="p-overview">
+  <div class="kpis">
+    {% if day.open %}
+      {{ kpi('green', 'sun', 'Today', 'Open', day.open_time ~ ' – ' ~ day.close_time, url_for('zoo_timings')) }}
+    {% else %}
+      {{ kpi('pink', 'clock', 'Today', 'Closed', day.reason, url_for('zoo_timings')) }}
+    {% endif %}
+    {% if biz %}
+      {{ kpi('blue', 'ticket', 'Tickets today', biz.tickets, 'Online and offline together', '', biz.tickets) }}
+      {{ kpi('green', 'card', 'Booked online', biz.online, 'Paid online · ₹' ~ money.format(biz.rev_online), '', biz.online) }}
+      {{ kpi('gold', 'users', 'Booked offline', biz.offline, 'At the counter · Cash ₹' ~ money.format(biz.rev_cash) ~ ' · UPI ₹' ~ money.format(biz.rev_upi), '', biz.offline) }}
+      {{ kpi('peach', 'wallet', 'Revenue', '₹' ~ money.format(biz.revenue), 'Online ₹' ~ money.format(biz.rev_online) ~ ' · Cash ₹' ~ money.format(biz.rev_cash) ~ ' · UPI ₹' ~ money.format(biz.rev_upi), '', biz.revenue, '₹') }}
+      {{ kpi('pink', 'receipt', 'Expenses', '₹' ~ money.format(biz.expenses), 'incl. ₹' ~ money.format(biz.salary_share) ~ ' salary share', '', biz.expenses, '₹') }}
+      {{ kpi('green' if biz.profit >= 0 else 'pink', 'trend', 'Profit', '₹' ~ money.format(biz.profit), 'See the reports', url_for('reports')) }}
+    {% else %}
+      {{ kpi('blue', 'ticket', 'Tickets today', tk.tickets, tk.online ~ ' booked online · ' ~ tk.offline ~ ' booked offline', '', tk.tickets) }}
+    {% endif %}
+    {% if site %}
+      {{ kpi('blue', 'compass', 'Website visitors', site.today, 'today · ' ~ site.week ~ ' this week · ' ~ site.total ~ ' in all · ' ~ site.accounts ~ ' registered', '', site.today) }}
+    {% endif %}
+    {% if cats %}
+      {% for c, ks in cats.items() %}
+        {{ kpi('green' if c == 'Wild' else 'peach', 'paw', c ~ ' animals', ks.values()|sum, ks['Animal'] ~ ' animals · ' ~ ks['Bird'] ~ ' birds', url_for('list_view', module='animals', category=c), ks.values()|sum) }}
+      {% endfor %}
+    {% endif %}
+  </div>
+
+  <div class="duo">
+    {% if trend %}
+    <div class="card">
+      <div class="head"><h3>{{ icon('chart') }} Zoo overview</h3><span class="small">Revenue and expenses this month</span></div>
+      <div class="legend"><i style="background:#2f6b46"></i> Revenue <i class="dash"></i> Expenses</div>
+      {{ trend }}
+    </div>
+    {% endif %}
+    <div class="card attn">
+      {% set has_alerts = open_complaints or fb.count or losses %}
+      {% set alert_n = (open_complaints or 0) + (1 if fb.count else 0) + (losses|length if losses else 0) %}
+      <div class="head"><h3><span class="bellpulse">{{ icon('alert') }}</span> Needs your attention</h3>{% if has_alerts %}<span class="cnt">{{ alert_n }} new</span>{% else %}<span class="cnt okc">All clear</span>{% endif %}</div>
+      {% if not has_alerts %}<div class="row ok">{{ icon('sprout', 'sm') }} All clear – nothing is waiting.</div>{% endif %}
+      {% if open_complaints %}
+      <a class="row" href="{{ url_for('complaints') }}"><span>{{ icon('message', 'sm') }} {{ open_complaints }} complaint{{ 's' if open_complaints != 1 }} {% if session.role == 'staff' %}of yours still open{% else %}waiting{% endif %}</span><em>View {{ icon('arrow', 'sm') }}</em></a>
+      {% endif %}
+      {% if fb.count %}
+      <a class="row" href="{{ url_for('feedback_list') }}"><span>{{ icon('star', 'sm') }} Visitor feedback: <b>{{ '%.1f'|format(fb.overall) }} / 5</b> from {{ fb.count }} review{{ 's' if fb.count != 1 }} (30 days)</span><em>Read {{ icon('arrow', 'sm') }}</em></a>
+      {% endif %}
+      {% for l in losses %}
+      <a class="row" href="{{ url_for('memorial') }}"><span>{{ icon('leaf', 'sm') }} <b>{{ l.name }}</b> ({{ l.species }}) passed away on {{ l.death_date|fdate }} – {{ l.cause or 'reason not recorded' }}</span><em>Memorial {{ icon('arrow', 'sm') }}</em></a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if qa %}
+  <div class="card">
+    <div class="head"><h3>{{ icon('plus') }} Quick actions</h3></div>
+    <div class="qa">
+      {% for a in qa %}
+      <a class="qa-i t-{{ a.tone }}" href="{{ a.url }}"><span class="kpi-ic">{{ icon(a.icon) }}</span><b>{{ a.label }}</b></a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<!-- ============ RECORDS ============ -->
+<section class="pane" id="p-records" hidden>
+  <div class="tiles">
+    {% for key, m in modules.items() %}
+    <a class="tile" href="{{ url_for('list_view', module=key) }}"><span class="ti">{{ icon(tile_icons.get(key, 'dot')) }}</span><b>{{ counts[key] }}</b><span>{{ m.title }}</span></a>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- ============ CHARTS ============ -->
+<section class="pane" id="p-charts" hidden>
+  <div class="charts">
+    <div class="card"><h4>Animals by Species</h4><div class="cv"><canvas id="c1"></canvas></div></div>
+    <div class="card"><h4>Animal Health Status</h4><div class="cv"><canvas id="c2"></canvas></div></div>
+    {% if show_revenue %}<div class="card"><h4>Ticket Revenue by Type</h4><div class="cv"><canvas id="c3"></canvas></div></div>{% endif %}
+  </div>
+</section>
+
+<style>
+  .pane[hidden]{display:none}
+  .duo{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+  .duo .card{margin-bottom:20px}
+  .head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+  .head h3{display:flex;align-items:center;gap:10px;margin:0}.head h3 .ic{color:var(--primary)}
+  .legend{font-size:13px;color:var(--muted);margin:0 0 4px}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:4px;margin:0 6px 0 0;vertical-align:-1px}
+  .legend i.dash{background:none;border-top:3px dashed #d1495b;height:0;width:18px;margin-left:14px;border-radius:0}
+  .attn .row{display:flex;justify-content:space-between;gap:14px;align-items:center;padding:13px 6px;border-top:1px solid #eee4cc;color:var(--ink);font-size:14px;transition:background .2s,padding .2s}
+  /* ---- "Needs your attention": a bold alert panel ---- */
+  .attn{padding:0;overflow:hidden;border:2px solid #d98a4e!important;box-shadow:0 14px 36px rgba(185,105,58,.28)}
+  .attn .head{margin:0;padding:18px 26px;background:linear-gradient(100deg,#a9532e 0%,#d0883e 100%);color:#fff}
+  .attn .head h3{color:#fff;font-size:30px;font-weight:700;letter-spacing:.005em}
+  .attn .head h3 .ic{color:#fff;width:28px;height:28px;stroke-width:2.2}
+  .attn .bellpulse{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.2);animation:attnpulse 1.8s ease-in-out infinite}
+  @keyframes attnpulse{0%{box-shadow:0 0 0 0 rgba(255,255,255,.55)}70%{box-shadow:0 0 0 14px rgba(255,255,255,0)}100%{box-shadow:0 0 0 0 rgba(255,255,255,0)}}
+  .attn .cnt{background:#fff;color:#a9532e;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;padding:7px 14px;border-radius:999px}
+  .attn .cnt.okc{color:#2f7a4b}
+  .attn .row{padding:18px 26px;font-size:16px;font-weight:700;color:#27302a;background:#fffaf2}
+  .attn .row b{font-weight:800}
+  .attn .row span .ic{color:#b9693a;width:20px;height:20px;stroke-width:2.2}
+  .attn .row em{color:#fff;background:#b9693a;padding:7px 14px;border-radius:999px;font-size:13px;font-weight:700}
+  .attn a.row:hover{background:#fff1de;padding-left:32px;border-radius:0}
+  .attn a.row:hover em{background:#a9532e}
+  .attn .row.ok{background:#f0f7ec;color:#2f7a4b}
+
+  .attn .head + .row{border-top:0}
+  .attn .row span{display:flex;gap:10px;align-items:flex-start}.attn .row span .ic{margin-top:2px}
+  .attn .row em{font-style:normal;white-space:nowrap;display:flex;align-items:center;gap:4px}
+  .attn .row.ok{color:var(--good);justify-content:flex-start;gap:10px}
+  .qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+  .qa-i{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 12px;border-radius:16px;text-align:center;color:var(--ink);transition:transform .25s,box-shadow .25s;border:1px solid rgba(255,255,255,.7)}
+  .qa-i:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg)}
+  .qa-i b{font-size:14px}
+  .qa-i .kpi-ic{width:54px;height:54px}
+  .qa-i.t-green .kpi-ic{color:#2f8a57}.qa-i.t-blue .kpi-ic{color:#2f6fa8}.qa-i.t-peach .kpi-ic{color:#c9731f}.qa-i.t-pink .kpi-ic{color:#c7384a}.qa-i.t-gold .kpi-ic{color:#a9801a}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+  .tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;background:var(--paper);border-radius:16px;padding:20px;box-shadow:var(--shadow);color:var(--muted);font-weight:600;
+        border:1px solid var(--line);transition:transform .25s,box-shadow .25s}
+  .tile:hover{transform:translateY(-5px);box-shadow:var(--shadow-lg)}
+  .tile .ti{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:var(--mint);color:var(--primary)}
+  .tile b{font-family:var(--font-display);font-size:34px;color:var(--forest-950);line-height:1;font-weight:700}
+  /* ---- feature cards: white card, bold text, dark circle with white icon ---- */
+  .kpi,.tile,.strip a,.qa-i{background:linear-gradient(135deg,rgba(255,255,255,.72),rgba(255,255,255,.34) 55%,rgba(255,255,255,.55))!important;-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1.5px solid rgba(255,255,255,.98)!important;color:#12261a!important;box-shadow:0 10px 34px rgba(27,58,40,.14),inset 0 1px 0 rgba(255,255,255,.9)!important}
+  .kpi small,.strip a small,.qa-i small{color:#5a4a3a!important;font-weight:800}
+  .kpi b,.kpi b.g,.kpi b.r,.tile b,.strip a b,.qa-i b{color:#12261a!important}
+  .kpi em{color:#4a3d30!important;font-weight:700}
+  .tile{color:#12261a!important;font-weight:800}
+  .kpi-ic,.tile .ti,.strip .ring,.qa-i .kpi-ic,.qa-i.t-green .kpi-ic,.qa-i.t-blue .kpi-ic,.qa-i.t-peach .kpi-ic,.qa-i.t-pink .kpi-ic,.qa-i.t-gold .kpi-ic{background:#12261a!important;color:#fff!important;border-radius:50%!important;box-shadow:0 6px 14px rgba(18,38,26,.28)!important;width:56px;height:56px;display:grid;place-items:center;flex:none}
+  .kpi-ic .ic,.tile .ti .ic,.strip .ring .ic{stroke-width:2.2;color:#fff!important;width:26px;height:26px}
+  .kpi,.tile,.strip a,.qa-i{transition:background .25s,transform .25s,box-shadow .25s,border-color .25s,color .25s}
+  .kpi:hover,.tile:hover,.strip a:hover,.qa-i:hover{background:linear-gradient(100deg,#a9532e 0%,#d0883e 100%)!important;border-color:#a9532e!important;box-shadow:0 18px 38px rgba(185,105,58,.38)!important;transform:translateY(-5px)}
+  .kpi:hover small,.kpi:hover b,.kpi:hover b.g,.kpi:hover b.r,.kpi:hover em,.kpi:hover span,.tile:hover,.tile:hover b,.tile:hover span,.strip a:hover small,.strip a:hover b,.strip a:hover span,.qa-i:hover b,.qa-i:hover small{color:#fff!important}
+  .kpi:hover .kpi-ic,.tile:hover .ti,.strip a:hover .ring,.qa-i:hover .kpi-ic{background:#fff!important}
+  .kpi:hover .kpi-ic .ic,.tile:hover .ti .ic,.strip a:hover .ring .ic,.qa-i:hover .kpi-ic .ic{color:#a9532e!important}
+
+  .cv{position:relative;height:270px}
+  @media (max-width:1100px){.duo{grid-template-columns:1fr}}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+  var colors = ['#2f6b46','#b9693a','#5d8a8f','#d0a04a','#1b3a28','#a8584f'];
+  var chartData = {
+    c1: ['bar', {{ species|tojson }}, 'Animals'],
+    c2: ['doughnut', {{ health|tojson }}, 'Animals']{% if show_revenue %},
+    c3: ['bar', {{ revenue|tojson }}, 'Revenue']{% endif %}
+  };
+  var drawn = false;
+  function draw() {
+    if (drawn || typeof Chart === 'undefined') return;
+    drawn = true;
+    Chart.defaults.font.family = "'DM Sans', sans-serif";
+    Object.keys(chartData).forEach(function (id) {
+      var d = chartData[id];
+      new Chart(document.getElementById(id), {
+        type: d[0],
+        data: {labels: d[1][0], datasets: [{label: d[2], data: d[1][1], backgroundColor: colors, borderRadius: d[0] === 'bar' ? 8 : 0}]},
+        options: {maintainAspectRatio: false, plugins: {legend: {display: d[0] === 'doughnut'}}}
+      });
+    });
+  }
+  function show(t) {
+    document.querySelectorAll('.dtab').forEach(function (b) { b.classList.toggle('on', b.dataset.t === t); });
+    document.querySelectorAll('.pane').forEach(function (p) { p.hidden = p.id !== 'p-' + t; });
+    if (t === 'charts') draw();
+    try { sessionStorage.setItem('dashTab', t); } catch (e) {}
+  }
+  document.querySelectorAll('.dtab').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.t); }); });
+  var start = 'overview';
+  try { start = sessionStorage.getItem('dashTab') || 'overview'; } catch (e) {}
+  if (!document.getElementById('p-' + start)) start = 'overview';
+  show(start);
+</script>
+{% endblock %}

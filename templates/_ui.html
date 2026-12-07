@@ -1,0 +1,39 @@
+{# Shared building blocks:  {% from "_ui.html" import icon, kpi, scene %}  #}
+
+{% macro icon(name, cls='') -%}
+<svg class="ic {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+{# A coloured stat card.  tone: green | blue | peach | pink | gold #}
+{% macro kpi(tone, ic, label, value, sub='', href='', count=None, prefix='') -%}
+<{{ 'a' if href else 'div' }} class="kpi t-{{ tone }}"{% if href %} href="{{ href }}"{% endif %}>
+  <span class="kpi-ic">{{ icon(ic) }}</span>
+  <span class="kpi-tx">
+    <small>{{ label }}</small>
+    <b{% if count is not none %} data-count="{{ count }}" data-prefix="{{ prefix }}"{% endif %}>{{ value }}</b>
+    {% if sub %}<em>{{ sub }}</em>{% endif %}
+  </span>
+</{{ 'a' if href else 'div' }}>
+{%- endmacro %}
+
+{# ===================== cinematic wildlife media =====================
+   Real photos / video that YOU place in  static/media/  (see MEDIA_GUIDE.txt).
+   Anything missing simply falls back to a dark forest gradient, nothing breaks. #}
+{% macro cine(video=True) -%}
+<div class="cine" data-cine aria-hidden="true">
+  {% for f, name, latin, fb in [
+      ('lion.jpg','Lion','Panthera leo','linear-gradient(160deg,#3a2a14,#1a130a 70%)'),
+      ('elephant.jpg','African elephant','Loxodonta africana','linear-gradient(160deg,#2f3a2a,#12180f 70%)'),
+      ('tiger.jpg','Bengal tiger','Panthera tigris','linear-gradient(160deg,#3b2a12,#16200f 70%)'),
+      ('giraffe.jpg','Giraffe','Giraffa camelopardalis','linear-gradient(160deg,#4a3b1c,#1c2412 70%)'),
+      ('birds.jpg','Flamingos in flight','Phoenicopterus roseus','linear-gradient(160deg,#35505a,#14262a 70%)')] %}
+  <div class="cine-bg{% if loop.first %} on{% endif %}" data-name="{{ name }}" data-latin="{{ latin }}"
+       style="background-image:url('{{ url_for('static', filename='media/' ~ f) }}'),{{ fb }}"></div>
+  {% endfor %}
+  {% if video %}<video class="cine-vid" muted loop playsinline autoplay preload="auto">
+    <source src="{{ url_for('static', filename='media/hero.mp4') }}" type="video/mp4">
+    <source src="{{ url_for('static', filename='media/hero.webm') }}" type="video/webm">
+  </video>{% endif %}
+  <div class="cine-shade"></div><div class="cine-grain"></div>
+</div>
+{%- endmacro %}

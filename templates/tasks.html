@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 style="margin-bottom:4px">{% if team %}Team Tasks{% else %}My Daily Tasks{% endif %}</h2>
+<p class="small" style="margin:0 0 14px">{{ now_text }}</p>
+
+{% if team %}
+<div class="card">
+  <h4 style="margin:0 0 8px">Everyone today</h4>
+  <div class="table-wrap"><table>
+    <tr><th>Staff</th><th>Role</th><th>Feedings done</th><th>Overdue</th><th>Vet follow-ups</th><th>Maintenance jobs</th><th></th></tr>
+    {% for o in overview %}
+    <tr {% if s and s.id == o.id %}style="background:#f4ecd9"{% endif %}>
+      <td><b>{{ o.name }}</b></td><td>{{ o.role }}</td>
+      <td>{% if o.feed_total %}{{ o.feed_done }} / {{ o.feed_total }}{% else %}—{% endif %}</td>
+      <td>{% if o.overdue %}<span class="badge late">{{ o.overdue }}</span>{% else %}—{% endif %}</td>
+      <td>{{ o.vet or '—' }}</td><td>{{ o.maint or '—' }}</td>
+      <td><a class="btn" href="{{ url_for('team_tasks', staff=o.id) }}">View list</a></td>
+    </tr>
+    {% else %}<tr><td colspan="7">No staff added yet.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endif %}
+
+{% if not s %}
+  {% if not team %}
+  <div class="card">Your login is not linked to a staff profile, so there is no task list for you.
+    Ask the admin to add you in Staff (zookeepers get a login automatically).</div>
+  {% endif %}
+{% else %}
+<div class="card head">
+  <div><b style="font-size:18px">{{ s.name }}</b> <span class="badge grey">{{ s.role }}</span>
+    <div class="small">{% if s.assigned_area %}Area: {{ s.assigned_area }}{% endif %}{% if s.feeding_group and s.feeding_group != 'N/A' %} · Feeds: {{ s.feeding_group }}{% endif %}</div></div>
+  {% if t.summary.feed_total %}
+  <div class="prog"><div class="small">Feedings: {{ t.summary.feed_done }} of {{ t.summary.feed_total }} done</div>
+    <div class="bar"><i style="width:{{ (t.summary.feed_done * 100 // t.summary.feed_total) }}%"></i></div></div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h4 style="margin:0 0 8px">📋 Duties assigned to {{ 'this person' if team else 'you' }}</h4>
+  {% for a in assigned %}
+  <div class="row"><span><b>{{ a.title }}</b>
+      <span class="badge grey">{{ 'Today' if a.task_date == today else a.task_date|fdate }}</span>
+      <div class="small">{{ a.details }} <i>– assigned by {{ a.assigned_by }}</i></div></span>
+    <span>
+      {% if a.status == 'Done' %}<span class="badge ok">✔ Done {{ a.done_at[11:] if a.done_at else '' }}</span>
+      {% elif not team and a.task_date <= today %}
+        <form class="inline" method="post" action="{{ url_for('assigned_done', tid=a.id) }}"><button>✔ Mark done</button></form>
+      {% else %}<span class="badge wait">{{ 'Pending' if a.task_date <= today else 'Upcoming' }}</span>{% endif %}
+    </span></div>
+  {% else %}<div class="small">No duties assigned yet for today or tomorrow.</div>{% endfor %}
+</div>
+
+{% if t.summary.feed_total or s.role == 'Zookeeper' %}
+<div class="card">
+  <h4 style="margin:0 0 8px">🍽 Feedings today</h4>
+  {% if t.feedings %}
+  <div class="table-wrap"><table>
+    <tr><th>Time</th><th>Animal</th><th>Food</th><th>Qty (kg)</th><th>Status</th></tr>
+    {% for f in t.feedings %}
+    <tr>
+      <td>{{ f.time }}</td><td><b>{{ f.animal }}</b> <span class="small">{{ f.species }}</span></td><td>{{ f.food }}</td><td>{{ '%g'|format(f.qty) if f.qty is not none else '—' }}</td>
+      <td>
+        {% if f.status == 'served' %}<span class="badge ok">✔ Served {{ f.served_at }}</span>
+        {% else %}
+          {% if f.status == 'overdue' %}<span class="badge late">Overdue</span>{% else %}<span class="badge wait">Pending</span>{% endif %}
+          {% if not team %}
+          <form class="inline" method="post" action="{{ url_for('serve_feeding', rid=f.id) }}" onsubmit="return confirm('Mark this feeding as served?')">
+            <input type="hidden" name="next" value="{{ back }}"><button>✔ Mark served</button></form>
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<div class="small">No feedings are assigned to {{ 'this person' if team else 'you' }}.</div>{% endif %}
+</div>
+{% endif %}
+
+{% if s.role == 'Veterinarian' %}
+<div class="card">
+  <h4 style="margin:0 0 8px">🩺 Animals to look after</h4>
+  {% for v in t.vet %}
+  <div class="row"><span><b>{{ v.name }}</b> <span class="small">{{ v.species }}</span></span>
+    <span class="badge {{ 'late' if v.rank == 0 else 'wait' if v.rank == 1 else 'grey' }}">{{ v.why }}</span></div>
+  {% if not team %}
+  <details class="chk"><summary class="btn">🩺 Record check-up</summary>
+    <form method="post" action="{{ url_for('task_checkup', aid=v.id) }}" class="cf">
+      <label>Health status now</label>
+      <select name="status">{% for h in ['Healthy','Under Treatment','Critical'] %}<option {% if h == v.health %}selected{% endif %}>{{ h }}</option>{% endfor %}</select>
+      <label>Diagnosis</label><input name="diagnosis" minlength="3" maxlength="100" required placeholder="e.g. Recovered well, eating normally">
+      <label>Treatment / vaccination given</label><input name="treatment" minlength="3" maxlength="100" required placeholder="e.g. Antibiotics finished, vitamin supplement">
+      <br><br><button>Save check-up</button>
+      <span class="small"> Saved with today's date and your name. If you choose Healthy, this animal leaves your list.</span>
+    </form></details>
+  {% endif %}
+  {% else %}<div class="small">✔ Nothing urgent – all your animals are healthy and checked recently.</div>{% endfor %}
+  <p class="small" style="margin:10px 0 0">Based on the veterinarian recorded in each animal's latest health record.</p>
+</div>
+{% endif %}
+
+{% if s.role == 'Maintenance' %}
+<div class="card">
+  <h4 style="margin:0 0 8px">🔧 Maintenance jobs</h4>
+  {% for m in t.maint %}
+  <div class="row"><span><b>{{ m.enclosure }}</b> – {{ m.what }} <span class="small">({{ m.date }})</span></span>
+    <span>
+      <span class="badge {{ 'wait' if m.status == 'In Progress' else 'grey' }}">{{ m.status }}</span>
+      {% if not team %}
+        {% if m.status == 'Pending' %}<form class="inline" method="post" action="{{ url_for('task_maintenance', mid=m.id, action='start') }}"><button class="grey" style="background:#6c757d">▶ Start</button></form>{% endif %}
+        <form class="inline" method="post" action="{{ url_for('task_maintenance', mid=m.id, action='done') }}" onsubmit="return confirm('Mark this job as completed?')"><button>✔ Completed</button></form>
+      {% endif %}
+    </span></div>
+  {% else %}<div class="small">✔ No open maintenance jobs.</div>{% endfor %}
+</div>
+{% endif %}
+
+{% if t.counter %}
+<div class="card">
+  <h4 style="margin:0 0 8px">🎟 Ticket counter today</h4>
+  <div class="small">{{ t.counter.bookings }} booking(s), {{ t.counter.tickets }} ticket(s) for today's visit.</div>
+  {% for c in t.counter.to_collect %}
+  <div class="row"><span><b>{{ c.code }}</b> – pay at entrance</span>
+    <span>₹{{ '%g'|format(c.total) }}
+    {% if not team %}
+    <form class="inline" method="post" action="{{ url_for('task_collect', bid=c.id) }}" onsubmit="return confirm('Money of ₹{{ c.total }} received?')">
+      <select name="how" style="width:auto;padding:6px"><option>Cash</option><option>UPI</option></select>
+      <button>✔ Received</button></form>
+    {% endif %}</span></div>
+  {% else %}<div class="small" style="margin-top:6px">✔ No payments waiting to be collected.</div>{% endfor %}
+</div>
+{% endif %}
+
+{% if s.role == 'Manager' %}<div class="card small">Managers have no daily tasks of their own. Use <b>Team Tasks</b> to see everyone's progress.</div>{% endif %}
+{% endif %}
+
+<style>
+  .small{font-size:13px;color:#666}
+  .head{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center}
+  .prog{min-width:220px}.bar{height:10px;background:#e3e8e3;border-radius:999px;overflow:hidden;margin-top:4px}
+  .bar i{display:block;height:100%;background:#2f6b46}
+  .row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 0;border-top:1px solid #e3e8e3;flex-wrap:wrap}
+  h4 + .row,h4 + .table-wrap{border-top:0}
+  details.chk{margin:0 0 10px}details.chk summary{list-style:none;display:inline-block;cursor:pointer}
+  details.chk summary::-webkit-details-marker{display:none}
+  .cf{background:#f4ecd9;border-radius:10px;padding:12px 16px;margin-top:8px;max-width:520px}
+</style>
+{% if not team %}<script>setTimeout(function(){location.reload()},60000)</script>{% endif %}
+{% endblock %}

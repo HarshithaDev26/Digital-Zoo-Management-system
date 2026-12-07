@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Zoo Timings</h2>
+
+<div class="card">
+  <b>Today – {{ day.label }}</b>
+  {% if day.open %}<span class="badge ok">Open {{ day.open_time }} – {{ day.close_time }}</span>
+  {% else %}<span class="badge late">Closed – {{ day.reason }}</span>{% endif %}
+  {% if not can_edit %}<div class="muted">Timings are set by the zoo management.</div>{% endif %}
+</div>
+
+<div class="two">
+  <div class="card">
+    <h3>Weekly timetable</h3>
+    {% if can_edit %}
+    <form method="post" action="{{ url_for('save_hours') }}">
+      <table class="hours">
+        <tr><th>Day</th><th>Opens</th><th>Closes</th><th>Closed</th></tr>
+        {% for h in hours %}
+        <tr>
+          <td>{{ weekdays[h.weekday] }}</td>
+          <td><input type="time" name="open_{{ h.weekday }}" value="{{ h.open_time or '' }}"></td>
+          <td><input type="time" name="close_{{ h.weekday }}" value="{{ h.close_time or '' }}"></td>
+          <td><input type="checkbox" name="closed_{{ h.weekday }}" value="1" {% if h.is_closed %}checked{% endif %}></td>
+        </tr>
+        {% endfor %}
+      </table>
+      <p class="muted">If a day is set to closed, existing bookings on upcoming dates of that weekday are cancelled.</p>
+      <button>Save weekly timetable</button>
+    </form>
+    {% else %}
+    <table class="hours">
+      <tr><th>Day</th><th>Timing</th></tr>
+      {% for h in hours %}
+      <tr><td>{{ weekdays[h.weekday] }}</td>
+        <td>{% if h.is_closed or not h.open_time %}<span class="badge grey">Closed</span>
+            {% else %}{{ h.open_time|ftime }} – {{ h.close_time|ftime }}{% endif %}</td></tr>
+      {% endfor %}
+    </table>
+    {% endif %}
+  </div>
+
+  <div>
+    <div class="card">
+      <h3>Special closures</h3>
+      {% for c in closures %}
+        <div class="row">
+          <span><b>{{ c.closure_date|fdate }}</b> – {{ c.reason or 'Closed for the day' }}</span>
+          {% if can_edit %}
+          <form class="inline" method="post" action="{{ url_for('delete_closure', cid=c.id) }}"
+                onsubmit="return confirm('Remove this closure?')"><button class="red">Remove</button></form>
+          {% endif %}
+        </div>
+      {% else %}
+        <p class="muted">No special closures are planned.</p>
+      {% endfor %}
+      {% if can_edit %}
+      <form method="post" action="{{ url_for('add_closure') }}" style="margin-top:14px"
+            onsubmit="return confirm('Bookings already made for this date will be cancelled. Continue?')">
+        <label>Close the zoo on</label>
+        <input type="date" name="closure_date" min="{{ today }}" required>
+        <label>Reason (shown to visitors)</label>
+        <input name="reason" maxlength="100" placeholder="e.g. Public holiday, heavy rain, maintenance">
+        <br><br><button>Add closure</button>
+      </form>
+      {% endif %}
+    </div>
+
+    {% if can_edit %}
+    <div class="card">
+      <h3>Booking limits</h3>
+      <form method="post" action="{{ url_for('save_zoo_settings') }}">
+        <label>Most visitors allowed per day</label>
+        <input type="number" name="capacity" min="1" max="100000" value="{{ capacity }}" required>
+        <label>How many days ahead visitors can book</label>
+        <input type="number" name="advance" min="1" max="365" value="{{ advance }}" required>
+        <br><br><button>Save limits</button>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h3>Next 14 days</h3>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Date</th><th>Status</th><th>Timing</th></tr>
+    {% for w in week %}
+    <tr>
+      <td>{{ w.label }}{% if w.today %} <span class="badge wait">Today</span>{% endif %}</td>
+      <td>{% if w.open %}<span class="badge ok">Open</span>{% else %}<span class="badge late">Closed</span>{% endif %}</td>
+      <td>{% if w.open %}{{ w.hours }}{% else %}{{ w.reason }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+<style>
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+  .muted{font-size:13px;color:#666;margin-top:6px}
+  table.hours input[type=time]{width:130px}
+  table.hours input[type=checkbox]{width:auto;transform:scale(1.2)}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #e3e8e3}
+  h3{margin:0 0 10px}
+</style>
+<script>
+  // greys out the times of a day that is ticked "Closed"
+  document.querySelectorAll('table.hours input[type=checkbox]').forEach(function (cb) {
+    function sync() {
+      cb.closest('tr').querySelectorAll('input[type=time]').forEach(function (t) { t.disabled = cb.checked; });
+    }
+    cb.addEventListener('change', sync); sync();
+  });
+</script>
+{% endblock %}

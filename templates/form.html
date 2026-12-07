@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card" style="max-width:560px">
+  <h2>{{ mode }} {{ m.title }}</h2>
+  {% if newborn_of %}
+  <div class="flash success">🍼 Newborn of <b>{{ newborn_of }}</b>. Species, diet and enclosure were filled in from the parents; please check them. The parents' veterinarian and feeding staff will be assigned to the newborn when you save.</div>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data">
+    {% if breeding_id %}<input type="hidden" name="breeding_id" value="{{ breeding_id }}">{% endif %}
+    {% for f in fields %}
+      <label>{{ f.label }}</label>
+      {% if f.locked %}
+        <input type="hidden" name="{{ f.key }}" value="{{ f.value }}">
+        <input value="{{ f.display }}" readonly tabindex="-1" style="background:#eef3ee;color:#445">
+        <div style="font-size:12px;color:#555;margin-top:3px">🔒 This cannot be changed after the animal is added.</div>
+      {% elif f.options is not none and f.type in ('choice','ref') %}
+        <select name="{{ f.key }}" {% if f.key == 'feeding_group' %}id="groupBox"{% endif %}
+                {% if f.key == 'role' and module == 'staff' %}id="roleBox"{% endif %}
+                {% if not f.optional %}required{% endif %}>
+          <option value="">-- Select --</option>
+          {% for val, text in f.options %}
+            <option value="{{ val }}" {% if f.value|string == val|string %}selected{% endif %}>{{ text }}</option>
+          {% endfor %}
+        </select>
+      {% elif f.type == 'time' %}
+        {# 12-hour picker (Hour / Minute / AM-PM). The real value is stored as 24h HH:MM #}
+        <input type="hidden" name="{{ f.key }}" value="{{ f.value }}">
+        <div class="timepick" style="display:flex;gap:8px">
+          <select class="th" required>
+            <option value="">Hour</option>
+            {% for h in range(1, 13) %}<option value="{{ h }}">{{ h }}</option>{% endfor %}
+          </select>
+          <select class="tm" required>
+            <option value="">Min</option>
+            {% for mm in range(0, 60) %}<option value="{{ mm }}">{{ '%02d'|format(mm) }}</option>{% endfor %}
+          </select>
+          <select class="tp">
+            <option value="AM">AM</option>
+            <option value="PM">PM</option>
+          </select>
+        </div>
+      {% else %}
+        <input name="{{ f.key }}" value="{{ f.value }}" {% if not f.optional %}required{% endif %}
+               {% if f.type == 'phone' %}inputmode="numeric" maxlength="14" pattern="(\+?91[\s\-]?)?[6-9][0-9]{9}"
+                 title="10 digits, starting with 6, 7, 8 or 9" placeholder="10-digit mobile number"{% endif %}
+               type="{{ 'number' if f.type in ('int','real') else ('date' if f.type=='date' else 'text') }}"
+               {% if f.type=='real' %}step="any"{% endif %}
+               {% if f.type=='date' and module in ('deaths','animals') %}max="{{ today }}"{% endif %}
+               {% if module=='animals' and f.key=='birth_date' %}id="birthBox"{% endif %}
+               {% if module=='tickets' and f.key=='price' %}readonly id="priceBox"
+                 placeholder="Auto from ticket type" style="background:#eef3ee;color:#445"{% endif %}
+               {% if module=='animals' and f.key=='age' %}readonly id="ageBox"
+                 placeholder="Auto from birth date" style="background:#eef3ee;color:#445"{% endif %}
+               {% if module=='deaths' and f.key=='vet_name' %}readonly id="vetBox"
+                 placeholder="Auto-filled when you select an animal"
+                 style="background:#eef3ee;color:#445"{% endif %}>
+        {% if module=='deaths' and f.key=='vet_name' %}
+          <div style="font-size:12px;color:#555;margin-top:3px">Taken from the animal's Veterinary &amp; Health records.</div>
+        {% endif %}
+      {% endif %}
+    {% endfor %}
+
+    {% if m.image %}
+      <label>Photo (optional, max 10 MB)</label>
+      {% if current_image %}
+        <img src="{{ url_for('static', filename='uploads/' ~ current_image) }}" alt=""
+             style="width:120px;height:120px;object-fit:cover;border-radius:8px;display:block;margin-bottom:8px">
+      {% endif %}
+      <input type="file" name="image" id="photo" accept="image/png,image/jpeg,image/gif,image/webp">
+      <script>
+        document.getElementById('photo').addEventListener('change', function () {
+          var f = this.files[0];
+          if (!f) return;
+          var okTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
+          if (okTypes.indexOf(f.type) === -1) {
+            alert('Only image files are allowed (PNG, JPG, GIF or WEBP).');
+            this.value = '';
+          } else if (f.size > 10 * 1024 * 1024) {
+            alert('This photo is larger than 10 MB. Please choose a smaller one.');
+            this.value = '';
+          }
+        });
+      </script>
+    {% endif %}
+
+    <br><br>
+    <button>Save</button>
+    <a class="btn grey" href="{{ url_for('list_view', module=module) }}">Cancel</a>
+  </form>
+</div>
+
+{% if module == 'animals' %}
+<script>
+  // Animals form: Age is worked out from the Birth Date.
+  (function () {
+    var b = document.getElementById('birthBox'), a = document.getElementById('ageBox');
+    function calc() {
+      if (!b.value) { a.value = ''; return; }
+      var d = new Date(b.value), t = new Date();
+      var y = t.getFullYear() - d.getFullYear(), m = t.getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && t.getDate() < d.getDate())) y--;
+      a.value = Math.max(y, 0);
+    }
+    b.addEventListener('change', calc);
+    calc();
+  })();
+</script>
+{% endif %}
+
+{% if ticket_prices %}
+<script>
+  // Tickets form: the price is set by the ticket type.
+  (function () {
+    var prices = {{ ticket_prices|tojson }},
+        type = document.querySelector('select[name="ticket_type"]'),
+        price = document.getElementById('priceBox');
+    function setPrice() { price.value = prices[type.value] !== undefined ? prices[type.value] : ''; }
+    type.addEventListener('change', setPrice);
+    setPrice();
+  })();
+</script>
+{% endif %}
+
+{% if death_info %}
+<script>
+  // Deaths form: selecting an animal fills the vet and limits the date
+  // to between its birth date and today (future dates are not allowed).
+  (function () {
+    var info = {{ death_info|tojson }}, today = "{{ today }}";
+    var animal = document.querySelector('select[name="animal_id"]'),
+        vet = document.getElementById('vetBox'),
+        date = document.querySelector('input[name="death_date"]');
+    function refresh() {
+      var d = info[animal.value];
+      vet.value = d ? (d.vet || '') : '';
+      vet.placeholder = d ? 'No veterinarian on record for this animal'
+                          : 'Auto-filled when you select an animal';
+      date.max = today;
+      if (d && d.birth) { date.min = d.birth; } else { date.removeAttribute('min'); }
+      if (date.value && ((date.min && date.value < date.min) || date.value > today)) {
+        date.value = '';
+        alert('Date of Death must be between the birth date' +
+              (d && d.birth ? ' (' + d.birth + ')' : '') + ' and today.');
+      }
+    }
+    animal.addEventListener('change', refresh);
+    date.addEventListener('change', refresh);
+    refresh();
+  })();
+</script>
+{% endif %}
+
+<script>
+  // Turns the Hour / Min / AM-PM dropdowns into a 24h "HH:MM" hidden value.
+  document.querySelectorAll('.timepick').forEach(function (box) {
+    var hidden = box.previousElementSibling,
+        hr = box.querySelector('.th'), mn = box.querySelector('.tm'), ap = box.querySelector('.tp');
+    function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+    var m = /^(\d{1,2}):(\d{2})/.exec(hidden.value || '');      // existing value -> dropdowns
+    if (m) {
+      var h24 = parseInt(m[1], 10);
+      ap.value = h24 >= 12 ? 'PM' : 'AM';
+      hr.value = String(h24 % 12 === 0 ? 12 : h24 % 12);
+      mn.value = String(parseInt(m[2], 10));
+    }
+    function update() {
+      if (hr.value === '' || mn.value === '') { hidden.value = ''; return; }
+      var h = (parseInt(hr.value, 10) % 12) + (ap.value === 'PM' ? 12 : 0);
+      hidden.value = pad(h) + ':' + pad(parseInt(mn.value, 10));
+    }
+    [hr, mn, ap].forEach(function (el) { el.addEventListener('change', update); });
+    update();
+  });
+</script>
+{% if module == 'staff' %}
+<script>
+  (function () {
+    var role = document.getElementById('roleBox'), grp = document.getElementById('groupBox');
+    if (!role || !grp) return;
+    var hidden = document.createElement('input');          // a locked select is not submitted
+    hidden.type = 'hidden'; hidden.name = 'feeding_group'; grp.parentNode.insertBefore(hidden, grp);
+    var note = document.createElement('div');
+    note.style.cssText = 'font-size:12px;color:#555;margin-top:3px';
+    grp.parentNode.insertBefore(note, grp.nextSibling);
+    var saved = grp.value;
+    function sync() {
+      var zk = role.value === 'Zookeeper';
+      for (var i = 0; i < grp.options.length; i++) {
+        if (grp.options[i].value === 'N/A') grp.options[i].hidden = zk;
+      }
+      if (zk) {
+        grp.disabled = false; grp.name = 'feeding_group'; hidden.disabled = true;
+        if (grp.value === 'N/A') grp.value = saved && saved !== 'N/A' ? saved : '';
+        grp.style.background = ''; note.textContent = 'Choose Veg, Non-Veg or Both.';
+      } else {
+        if (grp.value && grp.value !== 'N/A') saved = grp.value;
+        grp.value = 'N/A'; grp.disabled = true; grp.name = ''; hidden.disabled = false;
+        hidden.value = 'N/A'; grp.style.background = '#eef3ee';
+        note.textContent = role.value ? 'Only Zookeepers have a feeding group, so this is N/A.' : 'Select a role first.';
+      }
+    }
+    role.addEventListener('change', sync); sync();
+  })();
+</script>
+{% endif %}
+{% endblock %}

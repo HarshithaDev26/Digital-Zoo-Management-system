@@ -1,0 +1,8 @@
+Add this block in templates/my_bookings.html, inside the last <td> of each booking row
+(the cell that holds the Cancel button), just before that cell's closing </td>:
+
+      {% if b.can_feedback %}
+      <a class="btn" href="{{ url_for('give_feedback', bid=b.id) }}">★ Give feedback</a>
+      {% elif b.rating %}
+      <span class="badge ok">★ Feedback given ({{ b.rating }}/5)</span>
+      {% endif %}

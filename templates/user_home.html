@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "_ui.html" import icon, cine %}
+{% block content %}
+<section class="hero-banner" aria-label="Welcome">
+  {{ cine() }}
+  <div class="slide on">
+    <span class="eyebrow">Today &ndash; {{ info.label }}</span>
+    <h1>Welcome,<br>{{ session.user }}!</h1>
+    {% if info.open %}
+      <p><span class="badge ok">Open</span>&nbsp; {{ info.open_time }} &ndash; {{ info.close_time }}</p>
+    {% else %}
+      <p><span class="badge late">Closed</span>&nbsp; {{ info.reason }}</p>
+    {% endif %}
+    <div class="acts">
+      <a class="btn" href="{{ url_for('book') }}">{{ icon('ticket') }}Book tickets</a>
+      <a class="btn glass" href="{{ url_for('explore') }}">{{ icon('paw') }}Browse animals</a>
+    </div>
+  </div>
+</section>
+
+<div class="cols">
+  <div class="card">
+    <h3>Your favourites today</h3>
+    {% for f in info.favourites %}
+      <div class="row">
+        <span><b>{{ f.name }}</b> <span class="small">{{ f.species }}</span></span>
+        {% if f.present %}<span class="badge ok">✔ Present</span>
+        {% else %}<span class="badge late">✖ {{ f.note }}</span>{% endif %}
+      </div>
+      {% if f.present and f.note %}<div class="small" style="margin:-4px 0 6px">{{ f.note }}</div>{% endif %}
+    {% else %}
+      <p class="small">You have not picked any favourites yet.</p>
+    {% endfor %}
+    <p><a class="btn grey" href="{{ url_for('explore') }}">Browse animals</a></p>
+  </div>
+
+  <div class="card">
+    <h3>Your upcoming bookings</h3>
+    {% for b in upcoming %}
+      <div class="row">
+        <span><b>{{ b.visit_date|fdate }}</b><br><span class="small">{{ b.items }} · ₹{{ '%g'|format(b.total) }} · {{ b.code }}</span></span>
+      </div>
+    {% else %}
+      <p class="small">No upcoming bookings.</p>
+    {% endfor %}
+    <p><a class="btn grey" href="{{ url_for('my_bookings') }}">All bookings</a></p>
+  </div>
+</div>
+
+<div class="card">
+  <h3>Next 7 days</h3>
+  <div class="table-wrap">
+  <table>
+    <tr><th>Date</th><th>Status</th><th>Timing</th></tr>
+    {% for w in week %}
+    <tr>
+      <td>{{ w.label }}{% if w.today %} <span class="badge wait">Today</span>{% endif %}</td>
+      <td>{% if w.open %}<span class="badge ok">Open</span>{% else %}<span class="badge late">Closed</span>{% endif %}</td>
+      <td>{% if w.open %}{{ w.hours }}{% else %}{{ w.reason }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+
+<style>
+  .small{font-size:13px;color:var(--muted)}
+  .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  h3{margin:0 0 10px}
+</style>
+{% endblock %}

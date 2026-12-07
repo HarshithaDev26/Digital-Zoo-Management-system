@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>🕊 In Memoriam</h2>
+<p style="color:#555;margin-top:0">Animals we have lost, with the date and the reason, so everyone at the zoo and every visitor is informed.</p>
+
+<div class="cards">
+  {% for a in animals %}
+  <div class="animal">
+    {% if a.image %}<img src="{{ url_for('static', filename='uploads/' ~ a.image) }}" alt="{{ a.name }}">
+    {% else %}<div class="noimg">🐾</div>{% endif %}
+    <div class="body">
+      <b>{{ a.name }}</b>
+      <div class="small">{{ a.species }}</div>
+      <div><span class="badge grey">✝ {% if a.death_date %}{{ a.death_date|fdate }}{% else %}Date not recorded{% endif %}</span></div>
+      <div class="cause"><b>Reason:</b> {{ a.cause or 'Not recorded' }}</div>
+    </div>
+  </div>
+  {% else %}
+  <div class="card">No animals have been lost. 💚</div>
+  {% endfor %}
+</div>
+
+<style>
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+  .animal{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;overflow:hidden}
+  .animal img,.noimg{width:100%;height:150px;object-fit:cover;display:block;filter:grayscale(1)}
+  .noimg{display:flex;align-items:center;justify-content:center;font-size:44px;background:#e3e3e3}
+  .animal .body{padding:10px 12px 14px}
+  .small{font-size:13px;color:#666;margin:2px 0 8px}
+  .cause{margin-top:8px;font-size:14px}
+</style>
+{% endblock %}

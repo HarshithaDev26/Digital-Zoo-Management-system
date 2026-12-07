@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block content %}
+<h2 style="margin-bottom:6px">Zoo Map</h2>
+<p class="small" style="margin:0 0 14px">{{ total }} animals live in {{ zones.values()|map('length')|sum }} enclosures. Click an enclosure to see who lives there.</p>
+
+<div class="mapbar card">
+  <div class="gate">🚪 <b>Main Entrance</b>
+    {% if info.open %}<span class="badge ok">Open {{ info.open_time }} – {{ info.close_time }}</span>
+    {% else %}<span class="badge late">Closed – {{ info.reason }}</span>{% endif %}
+  </div>
+  <div class="tools">
+    <input id="find" type="search" placeholder="Where is… (animal name or species)" autocomplete="off">
+    <select id="cat"><option value="">Wild &amp; Domestic</option><option>Wild</option><option>Domestic</option></select>
+  </div>
+</div>
+<div class="legend small">
+  <span><i class="sw ok"></i> Healthy</span>
+  <span><i class="sw crit"></i> Has a critical animal</span>
+  <span><i class="sw work"></i> Maintenance in progress</span>
+  {% if not is_visitor %}<span><i class="sw over"></i> Over capacity</span>{% endif %}
+</div>
+<div id="found" class="found" hidden></div>
+
+<div class="layout">
+  <div class="zones">
+    {% for zone, encs in zones.items() %}
+    <section class="zone">
+      <h3>{{ zone }}</h3>
+      <div class="tiles">
+        {% for e in encs %}
+        <button type="button" class="enc {% if e.alert %}crit{% endif %} {% if e.work %}work{% endif %} {% if e.over and not is_visitor %}over{% endif %}"
+                data-id="{{ e.id }}"
+                data-search="{{ (e.name ~ ' ' ~ (e.animals|map(attribute='name')|join(' ')) ~ ' ' ~ (e.animals|map(attribute='species')|join(' ')))|lower }}"
+                data-cats="{{ e.animals|map(attribute='category')|unique|join(',') }}">
+          <span class="ic">{{ e.icon }}</span>
+          <b>{{ e.name }}</b>
+          <span class="meta">{{ e.type }}{% if e.spot %} · {{ e.spot.split(' - ')[-1] if ' - ' in e.spot else e.spot }}{% endif %}</span>
+          <span class="cnt">{{ e.count }}{% if e.capacity and not is_visitor %} / {{ e.capacity }}{% endif %} animal{{ 's' if e.count != 1 }}</span>
+          {% if e.work %}<span class="tag">🔧 Maintenance</span>{% endif %}
+          {% if e.alert %}<span class="tag">⚠ Critical animal</span>{% endif %}
+        </button>
+        {% endfor %}
+      </div>
+    </section>
+    {% else %}
+    <div class="card">No enclosures have been added yet.</div>
+    {% endfor %}
+    {% if unplaced %}
+    <section class="zone"><h3>Not in an enclosure</h3>
+      <div class="card" style="margin:0">{% for a in unplaced %}<span class="badge grey" style="margin:2px">{{ a.name }} ({{ a.species }})</span>{% endfor %}</div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="panel card" id="panel">
+    <div class="small" id="hint">Choose an enclosure on the map.</div>
+    <div id="detail" hidden>
+      <h3 id="pname" style="margin:0"></h3>
+      <div class="small" id="pmeta" style="margin:2px 0 10px"></div>
+      <div id="plist"></div>
+    </div>
+  </aside>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Photo preview">
+  <button type="button" class="x" id="lbClose" aria-label="Close">&times;</button>
+  <img id="lbImg" src="" alt=""><div class="cap" id="lbCap"></div>
+</div>
+
+<style>
+  .small{font-size:13px;color:#666}
+  .mapbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:12px 18px;margin-bottom:8px}
+  .gate{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .tools{display:flex;gap:8px;flex-wrap:wrap}.tools input{width:260px}.tools select{width:auto}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;margin:0 0 10px}
+  .sw{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-1px;border:2px solid #52b788;background:#fff}
+  .sw.crit{border-color:#c0392b}.sw.work{border-color:#e9b100}.sw.over{border-color:#6f42c1}
+  .found{background:#fff3cd;color:#5c4400;border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:14px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:18px;align-items:start}
+  @media(max-width:860px){.layout{grid-template-columns:1fr}.panel{position:static!important}}
+  .zone{background:#e6f1e8;border:2px dashed #95d5b2;border-radius:14px;padding:12px 14px 14px;margin-bottom:16px}
+  .zone h3{margin:0 0 10px;color:#1b4332;font-size:16px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+  button.enc{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;background:#fff;color:#223;border:2px solid #52b788;border-radius:12px;padding:10px 12px;box-shadow:0 1px 4px #0002;transition:transform .1s}
+  button.enc:hover{transform:translateY(-2px)}
+  button.enc .ic{font-size:26px;line-height:1}
+  button.enc b{font-size:15px}
+  button.enc .meta{font-size:12px;color:#667}
+  button.enc .cnt{font-size:13px;color:#2d6a4f;font-weight:600}
+  button.enc .tag{font-size:11px;background:#f1f5f0;border-radius:999px;padding:2px 8px;color:#445}
+  button.enc.work{border-color:#e9b100}button.enc.crit{border-color:#c0392b}button.enc.over{border-color:#6f42c1}
+  button.enc.sel{background:#d8f3dc;box-shadow:0 0 0 3px #2d6a4f}
+  button.enc.hit{animation:pulse 1.2s ease-in-out 3;box-shadow:0 0 0 4px #f4a261}
+  button.enc.dim{opacity:.3}
+  @keyframes pulse{50%{transform:scale(1.04)}}
+  .panel{position:sticky;top:12px;max-height:80vh;overflow:auto}
+  .pa{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e3e8e3}
+  .pa img,.pa .ph{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none;background:#d8f3dc;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .pa img{cursor:zoom-in}
+  .pa .n{flex:1;min-width:0}.pa .n b{display:block}
+  .lightbox{position:fixed;inset:0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.85);cursor:zoom-out}
+  .lightbox.show{display:flex}.lightbox img{max-width:94vw;max-height:80vh;border-radius:10px;background:#fff}
+  .lightbox .cap{color:#fff;margin-top:14px;font-size:18px;font-weight:600}
+  .lightbox .x{position:absolute;top:16px;right:22px;color:#fff;font-size:38px;line-height:1;background:none;border:0;cursor:pointer;padding:0}
+</style>
+<script>
+(function () {
+  var DATA = {{ zones_json|tojson }};
+  var tiles = Array.prototype.slice.call(document.querySelectorAll('button.enc'));
+  var panel = {hint: document.getElementById('hint'), box: document.getElementById('detail'),
+               name: document.getElementById('pname'), meta: document.getElementById('pmeta'), list: document.getElementById('plist')};
+  var find = document.getElementById('find'), cat = document.getElementById('cat'), found = document.getElementById('found');
+  var lb = document.getElementById('lightbox'), lbImg = document.getElementById('lbImg'), lbCap = document.getElementById('lbCap');
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }
+
+  function show(id) {
+    var e = DATA[id]; if (!e) return;
+    tiles.forEach(function (t) { t.classList.toggle('sel', t.dataset.id === String(id)); });
+    panel.hint.hidden = true; panel.box.hidden = false;
+    panel.name.textContent = e.icon + ' ' + e.name;
+    panel.meta.textContent = e.type + (e.spot ? ' · ' + e.spot : '') + ' · ' + e.count + ' animal' + (e.count === 1 ? '' : 's') +
+      (e.capacity && !{{ 'true' if is_visitor else 'false' }} ? ' (capacity ' + e.capacity + ')' : '');
+    panel.list.innerHTML = '';
+    if (e.work) panel.list.appendChild(el('div', 'found', '🔧 Maintenance work is in progress here.'));
+    if (!e.animals.length) panel.list.appendChild(el('div', 'small', 'No animals live here right now.'));
+    e.animals.forEach(function (a) {
+      var row = el('div', 'pa'), pic;
+      if (a.image) { pic = el('img'); pic.src = a.image; pic.alt = a.name; pic.title = 'Click to enlarge';
+        pic.addEventListener('click', function () { lbImg.src = a.image; lbCap.textContent = a.name; lb.classList.add('show'); }); }
+      else { pic = el('div', 'ph', a.kind === 'Bird' ? '🐦' : '🐾'); }
+      row.appendChild(pic);
+      var n = el('div', 'n'); n.appendChild(el('b', '', a.name)); n.appendChild(el('span', 'small', a.species + ' · ' + a.category + ' ' + a.kind.toLowerCase()));
+      row.appendChild(n);
+      row.appendChild(el('span', 'badge ' + (a.health === 'Critical' ? 'late' : a.health === 'Under Treatment' ? 'wait' : 'ok'),
+                         a.health === 'Under Treatment' ? 'Treatment' : a.health));
+      panel.list.appendChild(row);
+    });
+  }
+  tiles.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.id); }); });
+
+  function filter() {
+    var q = find.value.trim().toLowerCase(), c = cat.value, hits = [];
+    tiles.forEach(function (t) {
+      var okCat = !c || t.dataset.cats.split(',').indexOf(c) > -1;
+      var okQ = !q || t.dataset.search.indexOf(q) > -1;
+      t.classList.toggle('hit', !!q && okQ && okCat);
+      t.classList.toggle('dim', !(okCat && okQ) && (!!q || !!c));
+      if (q && okQ && okCat) hits.push(t);
+    });
+    found.hidden = !q;
+    if (q) {
+      found.textContent = hits.length ? 'Found in: ' + hits.map(function (t) { return DATA[t.dataset.id].name; }).join(', ')
+                                      : 'Nothing found for “' + find.value.trim() + '”.';
+      if (hits.length) { show(hits[0].dataset.id); hits[0].scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
+    }
+  }
+  find.addEventListener('input', filter); cat.addEventListener('change', filter);
+  lb.addEventListener('click', function () { lb.classList.remove('show'); lbImg.src = ''; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('show'); });
+
+  var p = new URLSearchParams(location.search);
+  if (p.get('enc') && DATA[p.get('enc')]) { show(p.get('enc'));
+    tiles.forEach(function (t) { if (t.dataset.id === p.get('enc')) { t.classList.add('hit'); t.scrollIntoView({block: 'center'}); } }); }
+  else if (p.get('q')) { find.value = p.get('q'); filter(); }
+})();
+</script>
+{% endblock %}

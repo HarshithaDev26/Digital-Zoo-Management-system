@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Pay for booking {{ b.code }}</h2>
+<div class="pgrid">
+<div class="card" style="text-align:center">
+  <div class="amt">₹{{ '%g'|format(b.total) }}</div>
+  <div class="small">Visit date: {{ b.visit_date|fdate }}{% if deadline %} · Pay by {{ deadline|ftime }} or the booking is released{% endif %}</div>
+  <div class="qr">{{ qr or '' }}</div>
+  {% if not qr %}<div class="small">The QR code needs the reportlab package (pip install reportlab). You can still pay to the UPI ID below.</div>{% endif %}
+  <div class="small">Scan with GPay, PhonePe, Paytm or any UPI app</div>
+  <table class="det">
+    <tr><th>Pay to</th><td>{{ payee }}</td></tr>
+    <tr><th>UPI ID</th><td><b>{{ upi_id }}</b></td></tr>
+    <tr><th>Amount</th><td><b>₹{{ '%g'|format(b.total) }}</b></td></tr>
+    <tr><th>Note / reference</th><td>{{ b.code }}</td></tr>
+  </table>
+  <a class="btn" href="{{ upi_link }}" style="margin-top:6px">📱 Open my UPI app (phone)</a>
+</div>
+
+<div>
+  <div class="card">
+    <h3 style="margin:0 0 8px">After you have paid</h3>
+    <p class="small">Your payment app shows a <b>12-digit UPI reference number (UTR)</b>. Type it here to confirm your booking.</p>
+    <form method="post">
+      <label>UPI reference (UTR) – 12 digits</label>
+      <input name="utr" inputmode="numeric" maxlength="14" pattern="\s*(\d\s*){12}" title="12 digits" placeholder="e.g. 412345678901" required autocomplete="off">
+      <br><br><button>✔ I have paid ₹{{ '%g'|format(b.total) }}</button>
+      <a class="btn grey" href="{{ url_for('payments') }}">Back</a>
+    </form>
+    <p class="small" style="margin-top:10px">Demo system: the reference is not checked with a bank.</p>
+  </div>
+  <div class="card">
+    <h3 style="margin:0 0 8px">Prefer to pay at the gate?</h3>
+    <p class="small">Your booking stays valid. Show code <b>{{ b.code }}</b> at the entrance counter and pay by cash or UPI there.</p>
+    <form method="post" action="{{ url_for('pay_offline', bid=b.id) }}">
+      <label style="display:inline-block;margin-right:16px;font-weight:400"><input type="radio" name="counter_mode" value="Cash" checked style="width:auto"> 💵 Cash</label>
+      <label style="display:inline-block;font-weight:400"><input type="radio" name="counter_mode" value="UPI" style="width:auto"> 📱 UPI</label>
+      <br><br><button style="background:#6c757d">Pay at the entrance instead</button></form>
+  </div>
+</div>
+</div>
+<style>
+  .pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+  .amt{font-size:32px;font-weight:700;color:#2f6b46}
+  .small{font-size:13px;color:#666;margin-top:4px}
+  .qr{width:230px;height:230px;margin:12px auto;border:1px solid #dde;border-radius:10px;padding:6px;background:#fff}
+  .qr svg{width:100%;height:100%;display:block}
+  .det{margin:10px auto;text-align:left;border-collapse:collapse}.det th{color:#667;font-weight:600;padding:4px 14px 4px 0}.det td{padding:4px 0}
+</style>
+{% endblock %}

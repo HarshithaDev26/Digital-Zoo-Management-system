@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Book Tickets</h2>
+
+<div class="book">
+  <form method="post" class="card" id="bookForm">
+    <label for="visitDate">Visit date</label>
+    <input type="date" id="visitDate" name="visit_date" value="{{ chosen }}" min="{{ today }}" max="{{ max_date }}" required>
+
+    <h4 style="margin:18px 0 4px">Tickets <span class="small">(up to {{ max_per }} per booking)</span></h4>
+    {% for key, label in ticket_keys %}
+    <div class="qty">
+      <span>{{ label }} <span class="small">₹{{ prices[label] }} each</span></span>
+      <input type="number" name="qty_{{ key }}" min="0" max="{{ max_per }}" value="{{ qty[key] }}" data-price="{{ prices[label] }}">
+    </div>
+    {% endfor %}
+
+    <div class="total">Total: ₹<span id="total">0</span></div>
+    <button id="bookBtn">Confirm booking</button>
+    <p class="small">No online payment. Show your booking code at the entrance and pay there.</p>
+  </form>
+
+  <div class="card" id="panel">
+    <h3>About this day</h3>
+    <div id="status"></div>
+    <div id="msg" class="warn"></div>
+    <div id="left" class="small"></div>
+    <h4 style="margin:18px 0 6px">Your favourite animals</h4>
+    <div id="favs"></div>
+    <p class="small">Add favourites from <a href="{{ url_for('explore') }}">Animals &amp; Favourites</a>.</p>
+  </div>
+</div>
+
+<style>
+  .book{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;align-items:start}
+  .small{font-size:13px;color:#666}
+  .qty{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #e3e8e3}
+  .qty input{width:80px}
+  .total{font-size:20px;font-weight:700;margin:16px 0}
+  .warn{color:#842029;font-weight:600;margin:8px 0}
+  .frow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #e3e8e3}
+  button:disabled{background:#9aa;cursor:not-allowed}
+  h3{margin:0 0 10px}
+</style>
+<script>
+  (function () {
+    var date = document.getElementById('visitDate'), btn = document.getElementById('bookBtn'),
+        statusBox = document.getElementById('status'), msg = document.getElementById('msg'),
+        left = document.getElementById('left'), favs = document.getElementById('favs'),
+        qtys = document.querySelectorAll('input[data-price]'), totalBox = document.getElementById('total');
+
+    function el(tag, cls, text) {
+      var e = document.createElement(tag);
+      if (cls) e.className = cls;
+      if (text !== undefined) e.textContent = text;
+      return e;
+    }
+    function total() {
+      var t = 0;
+      qtys.forEach(function (q) { t += (parseInt(q.value, 10) || 0) * parseFloat(q.dataset.price); });
+      totalBox.textContent = t;
+    }
+    function render(d) {
+      statusBox.innerHTML = '';
+      statusBox.appendChild(el('b', '', d.label + '  '));
+      statusBox.appendChild(d.open ? el('span', 'badge ok', 'Open ' + d.open_time + ' – ' + d.close_time)
+                                   : el('span', 'badge late', 'Closed – ' + d.reason));
+      msg.textContent = d.message || '';
+      left.textContent = d.open ? d.remaining + ' of ' + d.capacity + ' tickets still available' : '';
+      favs.innerHTML = '';
+      if (!d.favourites.length) favs.appendChild(el('div', 'small', 'You have not picked any favourites yet.'));
+      d.favourites.forEach(function (f) {
+        var row = el('div', 'frow'), name = el('span');
+        name.appendChild(el('b', '', f.name));
+        name.appendChild(el('span', 'small', '  ' + f.species));
+        row.appendChild(name);
+        row.appendChild(f.present ? el('span', 'badge ok', '✔ Present') : el('span', 'badge late', '✖ ' + f.note));
+        favs.appendChild(row);
+        if (f.present && f.note) favs.appendChild(el('div', 'small', f.note));
+      });
+      btn.disabled = !d.can_book;
+    }
+    function check() {
+      if (!date.value) return;
+      fetch('{{ url_for("api_day") }}?date=' + encodeURIComponent(date.value), {credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d.error) render(d); });
+    }
+    date.addEventListener('change', check);
+    qtys.forEach(function (q) { q.addEventListener('input', total); });
+    render({{ info|tojson }});
+    total();
+  })();
+</script>
+{% endblock %}

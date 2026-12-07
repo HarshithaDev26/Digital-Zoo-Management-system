@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>My Bookings</h2>
+<p><a class="btn" href="{{ url_for('book') }}">🎟 Book tickets</a></p>
+
+<div class="table-wrap">
+<table>
+  <tr><th>Code</th><th>Visit date</th><th>Tickets</th><th>Total</th><th>Status</th><th>Booked on</th><th></th></tr>
+  {% for b in bookings %}
+  <tr>
+    <td><b>{{ b.code }}</b></td>
+    <td>{{ b.visit_date|fdate }}</td>
+    <td>{{ b.items }}</td>
+    <td>₹{{ '%g'|format(b.total) }}</td>
+    <td>
+      {% if b.status == 'Booked' %}<span class="badge ok">Booked</span>
+      {% elif b.status == 'Completed' %}<span class="badge grey">Completed</span>
+      {% else %}<span class="badge late">{{ b.status }}</span>{% endif %}
+    </td>
+    <td>{{ b.booked_at }}</td>
+    <td>
+      {% if b.can_cancel %}
+      <form class="inline" method="post" action="{{ url_for('cancel_my_booking', bid=b.id) }}"
+            onsubmit="return confirm('Cancel booking {{ b.code }}?')"><button class="red">Cancel</button></form>
+      {% endif %}
+      {% if b.can_feedback %}
+      <a class="btn" href="{{ url_for('give_feedback', bid=b.id) }}">★ Give feedback</a>
+      {% elif b.rating %}
+      <span class="badge ok">★ Feedback given ({{ b.rating }}/5)</span>
+      {% endif %}
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7">You have no bookings yet.</td></tr>
+  {% endfor %}
+</table>
+</div>
+<p style="font-size:13px;color:#666">Show your booking code at the entrance and pay there. Bookings can be cancelled up to the day before the visit.
+If the zoo closes on a day you booked, the booking is cancelled automatically.</p>
+{% endblock %}

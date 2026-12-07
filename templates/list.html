@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>{{ m.title }}</h2>
+{% if module == 'feeding' %}
+<p style="margin:0 0 12px;color:#555">
+  Now: <b>{{ now_text }}</b> &nbsp;|&nbsp; Status resets every day. Only the assigned staff member can mark a feeding as served.
+</p>
+{% endif %}
+{% if module == 'animals' %}
+<div class="tabs">
+  <a href="{{ url_for('list_view', module='animals', q=q) }}" class="{% if not cat %}on{% endif %}">All animals</a>
+  {% for c in categories %}
+  <span class="grp"><b>{{ '🦁' if c == 'Wild' else '🐄' }} {{ c }}</b>
+    <a href="{{ url_for('list_view', module='animals', category=c, q=q) }}" class="{% if cat == c and not kind %}on{% endif %}">All ({{ cat_counts[c].values()|sum }})</a>
+    {% for k in kinds %}<a href="{{ url_for('list_view', module='animals', category=c, kind=k, q=q) }}" class="{% if cat == c and kind == k %}on{% endif %}">{{ '🐦' if k == 'Bird' else '🐾' }} {{ k }}s ({{ cat_counts[c][k] }})</a>{% endfor %}
+  </span>
+  {% endfor %}
+</div>
+{% endif %}
+{% if module == 'expenses' %}
+<div class="catgrid">
+  <a href="{{ url_for('list_view', module='expenses') }}" class="catbox {% if not exp_cat %}on{% endif %}"><small>All categories</small><b>₹{{ '{:,.0f}'.format(exp_cats|sum(attribute='amt')) }}</b><span>{{ exp_cats|sum(attribute='n') }} entries</span></a>
+  {% for c in exp_cats %}
+  <a href="{{ url_for('list_view', module='expenses', category=c.category) }}" class="catbox {% if exp_cat == c.category %}on{% endif %}"><small>{{ c.category }}</small><b>₹{{ '{:,.0f}'.format(c.amt) }}</b><span>{{ c.n }} entr{{ 'y' if c.n == 1 else 'ies' }}</span></a>
+  {% endfor %}
+</div>
+<p style="margin:0 0 12px;color:#555;font-size:13px">Expenses are a permanent accounts record: once added they cannot be edited or deleted. Salaries are added automatically when payroll is paid.</p>
+{% endif %}
+<form method="get" class="search">
+  {% if exp_cat %}<input type="hidden" name="category" value="{{ exp_cat }}">{% endif %}
+  {% if cat %}<input type="hidden" name="category" value="{{ cat }}">{% endif %}
+  {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  <input name="q" value="{{ q }}" placeholder="Search...">
+  <button>Search</button>
+  {% if q %}<a class="btn grey" href="{{ url_for('list_view', module=module, category=cat or None, kind=kind or None) }}">Clear</a>{% endif %}
+  {% if can_write %}<a class="btn" href="{{ url_for('add', module=module) }}">+ Add New</a>{% endif %}
+</form>
+<div class="table-wrap">
+<table>
+  <tr>
+    <th>ID</th>
+    {% if m.image %}<th>Photo</th>{% endif %}
+    {% for f in m.fields %}<th>{{ f[1] }}</th>{% endfor %}
+    {% if module == 'animals' %}<th>Born To</th>{% endif %}
+    {% if module == 'breeding' %}<th>Newborns</th>{% endif %}
+    {% if module == 'feeding' %}<th>Today's Status</th>{% endif %}
+    {% if can_write %}<th>Actions</th>{% endif %}
+  </tr>
+  {% for r in rows %}
+  <tr{% if r.muted %} class="muted"{% endif %}>
+    <td>{{ r.id }}</td>
+    {% if m.image %}
+    <td>
+      {% if r.image %}
+        <img class="thumb" src="{{ url_for('static', filename='uploads/' ~ r.image) }}"
+             alt="{{ r['values'][0] }}" data-name="{{ r['values'][0] }}" tabindex="0"
+             title="Click to enlarge"
+             style="width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:zoom-in">
+      {% else %}—{% endif %}
+    </td>
+    {% endif %}
+    {% for v in r['values'] %}<td>{{ v }}</td>{% endfor %}
+    {% if module == 'animals' %}<td>{{ r.parents or '—' }}</td>{% endif %}
+    {% if module == 'breeding' %}
+    <td>
+      {% if r.newborns %}
+        {% for n in r.newborns %}<a href="{{ url_for('list_view', module='animals', q=n.name) }}">🍼 {{ n.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+      {% else %}—{% endif %}
+      {% if r.unregistered %}<div class="by">{{ r.unregistered }} not registered in Animals yet</div>{% endif %}
+    </td>
+    {% endif %}
+    {% if module == 'feeding' %}
+    <td>
+      {% if r.status == 'served' %}
+        <span class="badge ok">✔ Served at {{ r.served_at }}</span>
+        <div class="by">by {{ r.served_by or '—' }}</div>
+      {% else %}
+        {% if r.status == 'overdue' %}<span class="badge late">Overdue</span>
+        {% else %}<span class="badge wait">Pending</span>{% endif %}
+        {% if r.can_serve %}
+        <form class="inline" method="post" action="{{ url_for('serve_feeding', rid=r.id) }}"
+              onsubmit="return confirm('Mark this feeding as served?')">
+          <button class="serve">✔ Mark Served</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </td>
+    {% endif %}
+    {% if can_write %}
+    <td>
+      <div class="actions">
+      {% if r.muted %}
+      <span class="dead-badge" title="Deceased animals cannot be edited or deleted">✝ Deceased</span>
+      {% else %}
+      {% if module == 'breeding' and r.can_add_newborn %}
+      <a class="btn" href="{{ url_for('add', module='animals', breeding_id=r.id) }}">+ Newborn</a>
+      {% endif %}
+      {% if module not in ('deaths', 'expenses') %}
+      <a class="btn" href="{{ url_for('edit', module=module, rid=r.id) }}">Edit</a>
+      {% endif %}
+      {% if module == 'expenses' %}<span class="small" style="color:#888">🔒 Locked</span>{% endif %}
+      {% if is_admin and module != 'expenses' %}
+      <form class="inline" method="post" action="{{ url_for('delete', module=module, rid=r.id) }}"
+            onsubmit="return confirm('Delete this record?')">
+        <button class="red">Delete</button>
+      </form>
+      {% endif %}
+      {% endif %}
+      </div>
+    </td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="{{ m.fields|length + 4 + (1 if module in ('feeding','animals','breeding') else 0) }}">No records found.</td></tr>
+  {% endfor %}
+</table>
+</div>
+
+<style>
+  .catgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 12px}
+  .catbox{background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 4px #0002;text-decoration:none;color:#223;display:flex;flex-direction:column;border:2px solid transparent}
+  .catbox.on{border-color:#2f6b46;background:#f4ecd9}
+  .catbox small{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#667}
+  .catbox b{font-size:19px}.catbox span{font-size:12px;color:#667}
+  .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px;align-items:center}
+  .tabs .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#e3efe6;border-radius:999px;padding:4px 8px 4px 14px}
+  .tabs .grp b{font-size:13px;color:#1b3a28}
+  .tabs a{padding:6px 14px;border-radius:999px;background:#fff;color:#2f6b46;text-decoration:none;font-size:14px;box-shadow:0 1px 3px #0002}
+  .tabs a.on{background:#2f6b46;color:#fff}
+  tr.muted td{color:#999}
+  .by{font-size:12px;color:#555;margin-top:3px}
+  td a{color:#2f6b46}
+  td a.btn{color:#fff}
+  .actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .actions .btn, .actions button{display:inline-block;margin:0;padding:7px 14px;line-height:1.2;white-space:nowrap}
+  .actions form{margin:0}
+  .dead-badge{display:inline-block;padding:5px 12px;border-radius:999px;font-size:13px;font-weight:600;
+              background:#e3e3e3;color:#444;white-space:nowrap}
+  td{vertical-align:middle}
+</style>
+{% if module == 'feeding' %}
+<style>
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:13px;font-weight:600}
+  .badge.ok{background:#e3ecd6;color:#1b3a28}
+  .badge.wait{background:#fff3cd;color:#7a5b00}
+  .badge.late{background:#f8d7da;color:#842029}
+  .by{font-size:12px;color:#555;margin-top:3px}
+  button.serve{margin-left:8px;padding:5px 10px}
+</style>
+<script>
+  // keep the admin view live: refresh every 30 s (not while typing in the search box)
+  setTimeout(function () {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    location.reload();
+  }, 30000);
+</script>
+{% endif %}
+
+{% if m.image %}
+<style>
+  .lightbox{position:fixed;inset:0;z-index:1000;display:none;flex-direction:column;
+            align-items:center;justify-content:center;padding:24px;
+            background:rgba(0,0,0,.82);cursor:zoom-out}
+  .lightbox.show{display:flex}
+  .lightbox img{max-width:92vw;max-height:80vh;border-radius:10px;
+                box-shadow:0 10px 40px #000a;background:#fff}
+  .lightbox .cap{color:#fff;margin-top:14px;font-size:18px;font-weight:600}
+  .lightbox .x{position:absolute;top:16px;right:22px;color:#fff;font-size:38px;
+               line-height:1;background:none;border:0;cursor:pointer;padding:0}
+  .thumb:hover{box-shadow:0 0 0 3px #b9693a}
+</style>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Photo preview">
+  <button type="button" class="x" id="lbClose" aria-label="Close">&times;</button>
+  <img id="lbImg" src="" alt="">
+  <div class="cap" id="lbCap"></div>
+</div>
+
+<script>
+  (function () {
+    var box = document.getElementById('lightbox'),
+        img = document.getElementById('lbImg'),
+        cap = document.getElementById('lbCap');
+
+    function openBox(t) {
+      img.src = t.src;
+      img.alt = t.dataset.name || '';
+      cap.textContent = t.dataset.name || '';
+      box.classList.add('show');
+    }
+    function closeBox() { box.classList.remove('show'); img.src = ''; }
+
+    document.querySelectorAll('.thumb').forEach(function (t) {
+      t.addEventListener('click', function () { openBox(t); });
+      t.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBox(t); }
+      });
+    });
+    box.addEventListener('click', closeBox);          // click anywhere to close
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeBox();
+    });
+  })();
+</script>
+{% endif %}
+{% endblock %}

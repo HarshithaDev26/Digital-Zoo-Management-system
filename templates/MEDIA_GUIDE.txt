@@ -1,0 +1,32 @@
+FunJoy Zoo - wildlife photos and video
+======================================
+Create a folder named  media  inside your project's  static  folder:
+
+    zoo_management/static/media/
+
+Put REAL photos / video in it using exactly these names (all optional - anything missing
+just shows a dark forest background, nothing breaks):
+
+  lion.jpg        a lion, ideally roaring, landscape photo (1920 x 1080 or larger)
+  elephant.jpg    an elephant walking
+  tiger.jpg       a tiger in forest
+  giraffe.jpg     a giraffe eating leaves
+  birds.jpg       birds in flight (flamingos, eagles ...)
+  hero.mp4        OPTIONAL cinematic wildlife video, 10-30 seconds, no sound, under 15 MB
+                  (hero.webm also works). When present it plays behind the photos.
+  zone-wild.jpg       photo on the "Wild Animals" card on the dashboard
+  zone-domestic.jpg   photo on the "Domestic Animals" card
+  zone-explore.jpg    photo on the "Zoo Map" card
+
+The photos change automatically every 9 seconds with a slow cinematic zoom, and the
+caption (animal name) changes with them.
+
+Where to get free, high-quality wildlife photos and video (free to use, check each licence):
+  Pexels      pexels.com/search/videos/lion%20roaring     (photos + video)
+  Pixabay     pixabay.com/videos/search/elephant/          (photos + video)
+  Unsplash    unsplash.com/s/photos/tiger                  (photos)
+Search words: "lion roaring", "elephant walking", "tiger forest", "giraffe eating leaves",
+"flamingos flying". Download the largest size, rename the file as above.
+
+  bg.jpg          OPTIONAL page background photo (a forest, leaves, savanna or jungle).
+                  Shown softly behind every page. Without it a leaf-pattern background is used.

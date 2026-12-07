@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block content %}
+{% macro tree(x, y, s=1) %}
+<g transform="translate({{ x }} {{ y }}) scale({{ s }})">
+  <rect x="-5" y="10" width="10" height="26" rx="3" fill="#8a5a33"/>
+  <circle cx="0" cy="-2" r="26" fill="#3d8f45"/><circle cx="-16" cy="10" r="17" fill="#4aa84f"/><circle cx="16" cy="9" r="16" fill="#52b356"/>
+  <circle cx="-6" cy="-10" r="8" fill="#6cc46f" opacity=".7"/>
+</g>
+{% endmacro %}
+
+<h2 style="margin-bottom:4px">Zoo Map</h2>
+<p class="small" style="margin:0 0 12px">Start at the <b>Entrance</b> and follow the path through the numbered stops to the <b>Exit</b>. Tap a stop to see who lives there.</p>
+
+<div class="mapbar card">
+  <div>
+    {% if info.open %}<span class="badge ok">Open today {{ info.open_time }} – {{ info.close_time }}</span>
+    {% else %}<span class="badge late">Closed – {{ info.reason }}</span>{% endif %}
+    <span class="small" style="margin-left:8px">{{ total }} animals · {{ lay.stops|length }} stops</span>
+  </div>
+  <div class="tools">
+    <input id="find" type="search" placeholder="Where is… (animal or species)" autocomplete="off">
+  </div>
+</div>
+<div id="found" class="found" hidden></div>
+
+{% if not lay.stops %}
+<div class="card">The map is being prepared – no enclosures have been added yet.</div>
+{% else %}
+<div class="mapwrap">
+<svg viewBox="0 0 {{ lay.W }} {{ lay.H }}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Zoo map from entrance to exit">
+  <defs>
+    <filter id="sh" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="3" stdDeviation="3" flood-opacity=".25"/></filter>
+    <pattern id="grass" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#cfe7a6"/><circle cx="8" cy="10" r="2" fill="#bcdc8f"/><circle cx="28" cy="26" r="2.2" fill="#bcdc8f"/><circle cx="20" cy="36" r="1.6" fill="#e3f2c4"/></pattern>
+  </defs>
+  <rect x="0" y="0" width="{{ lay.W }}" height="{{ lay.H }}" rx="46" fill="#d8eef9"/>
+  <rect x="16" y="16" width="{{ lay.W - 32 }}" height="{{ lay.H - 32 }}" rx="70" fill="url(#grass)" stroke="#78a85a" stroke-width="7" stroke-dasharray="26 12" stroke-linecap="round"/>
+  <text x="500" y="52" text-anchor="middle" font-size="30" font-weight="700" fill="#2d6a4f" font-family="Georgia,serif" font-style="italic">Welcome to the Zoo!</text>
+
+  <!-- the walking path -->
+  <path d="{{ lay.path }}" fill="none" stroke="#c9a96b" stroke-width="44" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="{{ lay.path }}" fill="none" stroke="#ecd9a8" stroke-width="36" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="{{ lay.path }}" fill="none" stroke="#fff8e0" stroke-width="3" stroke-dasharray="3 14" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- trees and ponds on the free side of the path -->
+  {% for x, y, k in lay.decor %}
+    {% if k == 2 %}
+      <ellipse cx="{{ x }}" cy="{{ y }}" rx="62" ry="34" fill="#9bd3ee" stroke="#6fb6dc" stroke-width="4"/><ellipse cx="{{ x - 14 }}" cy="{{ y - 8 }}" rx="22" ry="8" fill="#c8eafa"/>
+    {% elif k == 3 %}
+      {{ tree(x - 34, y + 4, 0.8) }}{{ tree(x + 34, y - 4, 0.9) }}
+    {% elif k == 4 %}
+      {{ tree(x, y, 1.15) }}
+    {% else %}
+      {{ tree(x - 24, y, 0.85) }}{{ tree(x + 28, y + 6, 0.7) }}
+    {% endif %}
+  {% endfor %}
+
+  <!-- gates -->
+  {% set gi = lay.gate_in %}{% set go = lay.gate_out %}
+  <g>
+    <rect x="{{ gi[0] - 32 }}" y="{{ gi[1] + 28 }}" width="156" height="34" rx="17" fill="#2d6a4f" filter="url(#sh)"/>
+    <text x="{{ gi[0] + 46 }}" y="{{ gi[1] + 51 }}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">🚪 ENTRANCE</text>
+    <circle cx="{{ gi[0] }}" cy="{{ gi[1] }}" r="10" fill="#2d6a4f" stroke="#fff" stroke-width="3"/>
+  </g>
+  {% set last = lay.stops[-1] %}
+  <g>
+    {% set ey = go[1] + 30 if last.above else go[1] - 64 %}
+    {% set ex = [[go[0] - 52, 10]|max, lay.W - 120]|min %}
+    <rect x="{{ ex }}" y="{{ ey }}" width="110" height="34" rx="17" fill="#c0392b" filter="url(#sh)"/>
+    <text x="{{ ex + 55 }}" y="{{ ey + 23 }}" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">EXIT 🏁</text>
+    <circle cx="{{ go[0] }}" cy="{{ go[1] }}" r="10" fill="#c0392b" stroke="#fff" stroke-width="3"/>
+  </g>
+
+  <!-- enclosures -->
+  {% for st in lay.stops %}
+  {% set ty = -165 if st.above else 35 %}
+  {% set fill = {'wild': '#b9e7a0', 'farm': '#ffe6a8', 'sky': '#c4e6f7'}[st.tone] %}
+  {% set edge = {'wild': '#5aa23f', 'farm': '#d9a53a', 'sky': '#5ea9d3'}[st.tone] %}
+  <g class="stop" data-id="{{ st.id }}" data-search="{{ (st.full ~ ' ' ~ st.species)|lower }}" transform="translate({{ st.x }} {{ st.y }})" tabindex="0" role="button" aria-label="Stop {{ st.n }}: {{ st.full }}">
+    <title>{{ st.full }}</title>
+    <line x1="0" y1="{{ -20 if st.above else 20 }}" x2="0" y2="{{ -35 if st.above else 35 }}" stroke="#2d6a4f" stroke-width="4"/>
+    <rect class="blob" x="-100" y="{{ ty }}" width="200" height="130" rx="30" fill="{{ fill }}" stroke="{{ edge }}" stroke-width="4" filter="url(#sh)"/>
+    <text x="0" y="{{ ty + 47 }}" text-anchor="middle" font-size="36">{{ st.emoji|join(' ') }}</text>
+    <text x="0" y="{{ ty + 80 }}" text-anchor="middle" font-size="21" font-weight="700" fill="#1b4332">{{ st.name }}</text>
+    <text x="0" y="{{ ty + 101 }}" text-anchor="middle" font-size="14" fill="#4a5d4f">{{ st.species or 'No animals right now' }}</text>
+    <text x="0" y="{{ ty + 120 }}" text-anchor="middle" font-size="13" fill="#6b7a70">{{ st.count }} animal{{ 's' if st.count != 1 }}</text>
+    {% if st.fav %}<text x="82" y="{{ ty + 26 }}" text-anchor="middle" font-size="26" fill="#e0a100" stroke="#fff" stroke-width="1">★</text>{% endif %}
+    {% if st.work %}<text x="-82" y="{{ ty + 26 }}" text-anchor="middle" font-size="22">🔧</text>{% endif %}
+    <circle cx="0" cy="0" r="22" fill="#2d6a4f" stroke="#fff" stroke-width="4"/>
+    <text x="0" y="7" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">{{ st.n }}</text>
+  </g>
+  {% endfor %}
+</svg>
+</div>
+
+<div class="legend small">
+  <span><i class="sw" style="background:#b9e7a0;border-color:#5aa23f"></i> Wild animals</span>
+  <span><i class="sw" style="background:#ffe6a8;border-color:#d9a53a"></i> Domestic animals</span>
+  <span><i class="sw" style="background:#c4e6f7;border-color:#5ea9d3"></i> Aviary / aquarium</span>
+  <span><b style="color:#e0a100">★</b> has your favourite</span>
+  <span>🔧 maintenance going on</span>
+</div>
+
+<div class="card" id="panel">
+  <div class="small" id="hint">👆 Tap a numbered stop on the map to see its animals.</div>
+  <div id="detail" hidden>
+    <h3 id="pname" style="margin:0"></h3>
+    <div class="small" id="pmeta" style="margin:2px 0 10px"></div>
+    <div id="plist"></div>
+  </div>
+</div>
+
+<div class="card">
+  <h4 style="margin:0 0 8px">Your walk, stop by stop</h4>
+  <div class="route">
+    <span class="rt gate">🚪 Entrance</span>
+    {% for st in lay.stops %}<span class="arrow">→</span><button type="button" class="rt" data-go="{{ st.id }}"><b>{{ st.n }}</b> {{ st.full }}</button>{% endfor %}
+    <span class="arrow">→</span><span class="rt gate out">Exit 🏁</span>
+  </div>
+</div>
+{% endif %}
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Photo preview">
+  <button type="button" class="x" id="lbClose" aria-label="Close">&times;</button>
+  <img id="lbImg" src="" alt=""><div class="cap" id="lbCap"></div>
+</div>
+
+<style>
+  .small{font-size:13px;color:#666}
+  .mapbar{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;padding:12px 18px;margin-bottom:10px}
+  .tools input{width:280px;max-width:100%}
+  .found{background:#fff3cd;color:#5c4400;border-radius:8px;padding:8px 14px;margin-bottom:12px;font-size:14px}
+  .mapwrap{background:#fff;border-radius:16px;padding:8px;box-shadow:0 1px 6px #0003;margin-bottom:10px}
+  .mapwrap svg{width:100%;height:auto;display:block}
+  .stop{cursor:pointer;outline:none}
+  .stop .blob{transition:stroke-width .15s}
+  .stop:hover .blob,.stop:focus .blob{stroke-width:7}
+  .stop.sel .blob{stroke:#1b4332;stroke-width:8}
+  .stop.hit .blob{stroke:#f4a261;stroke-width:9}
+  .stop.dim{opacity:.28}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 14px;align-items:center}
+  .sw{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:4px;vertical-align:-2px;border:2px solid}
+  .pa{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid #e3e8e3}
+  .pa img,.pa .ph{width:50px;height:50px;border-radius:8px;object-fit:cover;flex:none;background:#d8f3dc;display:flex;align-items:center;justify-content:center;font-size:24px}
+  .pa img{cursor:zoom-in}.pa .n{flex:1;min-width:0}.pa .n b{display:block}
+  .route{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .rt{background:#e6f1e8;color:#1b4332;border-radius:999px;padding:5px 12px;font-size:13px;border:0;cursor:pointer}
+  .rt b{display:inline-block;background:#2d6a4f;color:#fff;border-radius:50%;width:20px;height:20px;line-height:20px;text-align:center;margin-right:4px;font-size:12px}
+  .rt.gate{background:#2d6a4f;color:#fff;cursor:default}.rt.gate.out{background:#c0392b}
+  .arrow{color:#9aa}
+  .lightbox{position:fixed;inset:0;z-index:1000;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.85);cursor:zoom-out}
+  .lightbox.show{display:flex}.lightbox img{max-width:94vw;max-height:80vh;border-radius:10px;background:#fff}
+  .lightbox .cap{color:#fff;margin-top:14px;font-size:18px;font-weight:600}
+  .lightbox .x{position:absolute;top:16px;right:22px;color:#fff;font-size:38px;line-height:1;background:none;border:0;cursor:pointer;padding:0}
+</style>
+<script>
+(function () {
+  var DATA = {{ zones_json|tojson }};
+  var stops = Array.prototype.slice.call(document.querySelectorAll('.stop'));
+  var P = {hint: document.getElementById('hint'), box: document.getElementById('detail'), name: document.getElementById('pname'),
+           meta: document.getElementById('pmeta'), list: document.getElementById('plist'), card: document.getElementById('panel')};
+  var find = document.getElementById('find'), found = document.getElementById('found');
+  var lb = document.getElementById('lightbox'), lbImg = document.getElementById('lbImg'), lbCap = document.getElementById('lbCap');
+  function el(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }
+
+  function show(id, scroll) {
+    var e = DATA[id]; if (!e) return;
+    stops.forEach(function (s) { s.classList.toggle('sel', s.dataset.id === String(id)); });
+    P.hint.hidden = true; P.box.hidden = false;
+    P.name.textContent = (e.num ? 'Stop ' + e.num + ' · ' : '') + e.icon + ' ' + e.name;
+    P.meta.textContent = e.type + ' · ' + e.count + ' animal' + (e.count === 1 ? '' : 's');
+    P.list.innerHTML = '';
+    if (e.work) P.list.appendChild(el('div', 'found', '🔧 Maintenance work is going on here today.'));
+    if (!e.animals.length) P.list.appendChild(el('div', 'small', 'No animals live here right now.'));
+    e.animals.forEach(function (a) {
+      var row = el('div', 'pa'), pic;
+      if (a.image) { pic = el('img'); pic.src = a.image; pic.alt = a.name; pic.title = 'Click to enlarge';
+        pic.addEventListener('click', function () { lbImg.src = a.image; lbCap.textContent = a.name; lb.classList.add('show'); }); }
+      else { pic = el('div', 'ph', a.kind === 'Bird' ? '🐦' : '🐾'); }
+      row.appendChild(pic);
+      var n = el('div', 'n'); n.appendChild(el('b', '', a.name));
+      n.appendChild(el('span', 'small', a.species + ' · ' + a.category + ' ' + a.kind.toLowerCase())); row.appendChild(n);
+      row.appendChild(el('span', 'badge ' + (a.health === 'Critical' ? 'late' : a.health === 'Under Treatment' ? 'wait' : 'ok'),
+                         a.health === 'Under Treatment' ? 'Treatment' : a.health));
+      P.list.appendChild(row);
+    });
+    if (scroll) P.card.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+  }
+  stops.forEach(function (s) {
+    s.addEventListener('click', function () { show(s.dataset.id, true); });
+    s.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); show(s.dataset.id, true); } });
+  });
+  document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.go, true); }); });
+
+  find.addEventListener('input', function () {
+    var q = find.value.trim().toLowerCase(), hits = [];
+    stops.forEach(function (s) {
+      var ok = !q || s.dataset.search.indexOf(q) > -1;
+      s.classList.toggle('hit', !!q && ok); s.classList.toggle('dim', !!q && !ok);
+      if (q && ok) hits.push(s);
+    });
+    found.hidden = !q;
+    if (q) {
+      found.textContent = hits.length ? 'Found at: ' + hits.map(function (s) { return 'Stop ' + DATA[s.dataset.id].num + ' (' + DATA[s.dataset.id].name + ')'; }).join(', ')
+                                      : 'Nothing found for “' + find.value.trim() + '”.';
+      if (hits.length) show(hits[0].dataset.id, false);
+    }
+  });
+  lb.addEventListener('click', function () { lb.classList.remove('show'); lbImg.src = ''; });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') lb.classList.remove('show'); });
+  var p = new URLSearchParams(location.search);
+  if (p.get('enc') && DATA[p.get('enc')]) show(p.get('enc'), false);
+  else if (p.get('q')) { find.value = p.get('q'); find.dispatchEvent(new Event('input')); }
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>All Bookings</h2>
+
+<div class="card">
+  <b>{{ stats.label }}</b>{% if not date %} <span style="color:#666">(today)</span>{% endif %}
+  <div class="nums">
+    <div><span>{{ stats.bookings }}</span>Bookings for this visit date</div>
+    <div><span>{{ stats.cancelled }}</span>Cancelled</div>
+    <div><span>{{ stats.tickets }}</span>Tickets</div>
+    <div><span>₹{{ '{:,.2f}'.format(stats.revenue) }}</span>Revenue</div>
+  </div>
+</div>
+
+<form method="get" class="card filters">
+  <div><label>Visit date</label><input type="date" name="date" value="{{ date }}"></div>
+  <div><label>Status</label>
+    <select name="status">
+      <option value="">All</option>
+      <option value="Booked" {% if status == 'Booked' %}selected{% endif %}>Booked</option>
+      <option value="Cancelled" {% if status == 'Cancelled' %}selected{% endif %}>Cancelled</option>
+    </select></div>
+  <div><label>Search</label><input name="q" value="{{ q }}" placeholder="Code, name, username, phone"></div>
+  <button>Filter</button>
+  <a class="btn grey" href="{{ url_for('admin_bookings') }}">Clear</a>
+</form>
+
+<div class="table-wrap">
+<table>
+  <tr><th>Code</th><th>Visitor</th><th>Phone</th><th>Visit date</th><th>Tickets</th><th>Total</th><th>Status</th><th>Payment</th><th>Booked on</th>{% if is_admin %}<th></th>{% endif %}</tr>
+  {% for b in rows %}
+  <tr>
+    <td><b>{{ b.code }}</b></td>
+    <td>{{ b.name }}<div style="font-size:12px;color:#666">{{ b.username }}</div></td>
+    <td>{{ b.phone }}</td>
+    <td>{{ b.visit_date|fdate }}</td>
+    <td>{{ b['items'] }}</td>
+    <td>₹{{ '%g'|format(b.total) }}</td>
+    <td>{% if b.status == 'Booked' %}<span class="badge ok">Booked</span>
+        {% elif b.status == 'Completed' %}<span class="badge grey">Completed</span>
+        {% else %}<span class="badge late">{{ b.status }}</span>{% endif %}</td>
+    <td><span class="badge {{ b.pay_css }}">{{ b.pay_label }}</span>
+        {% if b.pay_via %}<div style="font-size:12px;color:#666">{{ b.pay_via }}{% if b.pay_ref %} · {{ b.pay_ref }}{% endif %}</div>{% endif %}</td>
+    <td>{{ b.booked_at }}</td>
+    {% if is_admin %}
+    <td>
+    {% if b.can_mark_paid %}
+      <form class="inline" method="post" action="{{ url_for('admin_mark_paid', bid=b.id) }}">
+        <input type="hidden" name="next" value="{{ back }}">
+        <select name="how" style="width:auto;padding:6px"><option>Cash</option><option>UPI</option></select>
+        <button>Mark paid</button></form>
+    {% endif %}
+    {% if b.admin_cancel %}
+      <form class="inline" method="post" action="{{ url_for('admin_cancel_booking', bid=b.id) }}"
+            onsubmit="return confirm('Cancel booking {{ b.code }} for {{ b.name }}?')">
+        <input type="hidden" name="next" value="{{ back }}"><button class="red">Cancel</button></form>
+    {% endif %}</td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="10">No bookings found.</td></tr>
+  {% endfor %}
+</table>
+</div>
+{% if not is_admin %}<p style="font-size:13px;color:#666">Only the admin can cancel bookings.</p>{% endif %}
+
+<style>
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .nums div{background:#eee3cb;border-radius:8px;padding:10px 12px;font-size:13px;color:#555}
+  .nums span{display:block;font-size:20px;font-weight:700;color:#223}
+  .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+  .filters input,.filters select{max-width:230px}
+</style>
+{% endblock %}

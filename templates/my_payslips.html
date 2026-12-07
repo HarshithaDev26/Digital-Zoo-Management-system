@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>My Payslips</h2>
+{% if not linked %}
+<div class="card">Your login is not linked to a staff profile, so there are no payslips for you.</div>
+{% else %}
+<div class="table-wrap"><table>
+  <tr><th>Month</th><th>Net salary</th><th>Paid on</th><th>Paid by</th><th></th></tr>
+  {% for r in rows %}
+  <tr><td><b>{{ month_label(r.month) }}</b></td><td>₹{{ '{:,.2f}'.format(r.net) }}</td><td>{{ r.paid_at }}</td><td>{{ r.paid_via }}</td>
+    <td><a class="btn" href="{{ url_for('payslip', pid=r.id) }}">Open payslip</a></td></tr>
+  {% else %}<tr><td colspan="5">No salary has been paid to you yet.</td></tr>{% endfor %}
+</table></div>
+{% endif %}
+{% endblock %}

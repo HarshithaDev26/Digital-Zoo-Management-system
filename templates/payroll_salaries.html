@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Salary structure</h2>
+<p><a class="btn grey" href="{{ url_for('payroll') }}">← Back to payroll</a></p>
+<div class="card small">Monthly base salary and fixed allowance for each staff member. The first amounts are <b>suggestions by role</b> – please set the real figures.
+  A change applies to salaries that are not paid yet; paid salaries never change.</div>
+<div class="table-wrap"><table>
+  <tr><th>Staff</th><th>Role</th><th>Base salary (₹ / month)</th><th>Allowance (₹ / month)</th><th>Total</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><b>{{ r.name }}</b></td><td>{{ r.role }}</td>
+    {% if can_edit(r.role) %}
+    <td><input form="f{{ r.id }}" type="number" name="base" min="1" max="1000000" step="0.01" value="{{ '%g'|format(r.base_salary) }}" required style="max-width:160px"></td>
+    <td><input form="f{{ r.id }}" type="number" name="allowance" min="0" max="1000000" step="0.01" value="{{ '%g'|format(r.allowance or 0) }}" style="max-width:160px"></td>
+    <td>₹{{ '{:,.0f}'.format(r.base_salary + (r.allowance or 0)) }}</td>
+    <td><form id="f{{ r.id }}" method="post" action="{{ url_for('payroll_set_salary', sid=r.id) }}"><button>Save</button></form></td>
+    {% else %}
+    <td>₹{{ '{:,.0f}'.format(r.base_salary) }}</td><td>₹{{ '{:,.0f}'.format(r.allowance or 0) }}</td>
+    <td>₹{{ '{:,.0f}'.format(r.base_salary + (r.allowance or 0)) }}</td>
+    <td class="small">{{ 'Set by the manager' if r.role == 'Administrator' else 'Set by the admin' }}</td>
+    {% endif %}
+  </tr>
+  {% else %}<tr><td colspan="6">No staff added yet.</td></tr>{% endfor %}
+</table></div>
+<style>.small{font-size:13px;color:#666}</style>
+{% endblock %}

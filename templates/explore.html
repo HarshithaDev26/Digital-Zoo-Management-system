@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Animals &amp; Favourites</h2>
+
+<form method="get" class="card filters">
+  <div><label>Search</label><input name="q" value="{{ q }}" placeholder="Name or species"></div>
+  <div><label>See who is here on</label>
+    <input type="date" name="date" value="{{ date }}" min="{{ today }}" max="{{ max_date }}"></div>
+  <label class="chk"><input type="checkbox" name="fav" value="1" {% if fav_only %}checked{% endif %}> Favourites only</label>
+  <button>Show</button>
+</form>
+
+<div class="card" style="padding:10px 18px">
+  {{ info.label }}:
+  {% if info.open %}<span class="badge ok">Zoo open {{ info.open_time }} – {{ info.close_time }}</span>
+  {% else %}<span class="badge late">Zoo closed – {{ info.reason }}</span>{% endif %}
+</div>
+
+<div class="cards">
+  {% for c in cards %}
+  <div class="animal {% if not c.present %}away{% endif %}">
+    {% if c.image %}<img class="thumb" tabindex="0" title="Click to enlarge" src="{{ url_for('static', filename='uploads/' ~ c.image) }}" alt="{{ c.name }}" data-name="{{ c.name }}">
+    {% else %}<div class="noimg">🐾</div>{% endif %}
+    <div class="body">
+      <div class="top">
+        <b>{{ c.name }}</b>
+        <form method="post" action="{{ url_for('toggle_favourite', aid=c.id) }}">
+          <input type="hidden" name="next" value="{{ back }}">
+          <button class="star {% if c.fav %}on{% endif %}" title="{% if c.fav %}Remove from favourites{% else %}Add to favourites{% endif %}">{% if c.fav %}★{% else %}☆{% endif %}</button>
+        </form>
+      </div>
+      <div class="small">{{ c.species }} · {{ c.enclosure }}</div>
+      {% if c.present %}<span class="badge ok">✔ Present</span>{% else %}<span class="badge late">✖ {{ c.note }}</span>{% endif %}
+      {% if c.present and c.note %}<div class="small">{{ c.note }}</div>{% endif %}
+    </div>
+  </div>
+  {% else %}
+  <p>No animals found.</p>
+  {% endfor %}
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-label="Photo preview">
+  <button type="button" class="x" id="lbClose" aria-label="Close">&times;</button>
+  <img id="lbImg" src="" alt="">
+  <div class="cap" id="lbCap"></div>
+</div>
+<script>
+  (function () {
+    var box = document.getElementById('lightbox'),
+        img = document.getElementById('lbImg'),
+        cap = document.getElementById('lbCap');
+    function openBox(t) {
+      img.src = t.src;
+      img.alt = t.dataset.name || '';
+      cap.textContent = t.dataset.name || '';
+      box.classList.add('show');
+    }
+    function closeBox() { box.classList.remove('show'); img.src = ''; }
+    document.querySelectorAll('.thumb').forEach(function (t) {
+      t.addEventListener('click', function () { openBox(t); });
+      t.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBox(t); }
+      });
+    });
+    box.addEventListener('click', closeBox);
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') closeBox();
+    });
+  })();
+</script>
+<style>
+  .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+  .filters input{max-width:220px}
+  .filters .chk{display:flex;align-items:center;gap:6px;margin:0 0 8px}
+  .filters .chk input{width:auto}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+  .animal{background:#fff;border-radius:10px;box-shadow:0 1px 4px #0002;overflow:hidden}
+  .animal.away img,.animal.away .noimg{filter:grayscale(1);opacity:.65}
+  .animal img,.noimg{width:100%;height:150px;object-fit:cover;display:block}
+  .animal img.thumb{cursor:zoom-in}
+  .thumb:hover{box-shadow:0 0 0 3px #b9693a}
+  .lightbox{position:fixed;inset:0;z-index:1000;display:none;flex-direction:column;
+            align-items:center;justify-content:center;padding:24px;
+            background:rgba(0,0,0,.82);cursor:zoom-out}
+  .lightbox.show{display:flex}
+  .lightbox img{max-width:92vw;max-height:80vh;height:auto;border-radius:10px;
+                box-shadow:0 10px 40px #000a;background:#fff;object-fit:contain}
+  .lightbox .cap{color:#fff;margin-top:14px;font-size:18px;font-weight:600}
+  .lightbox .x{position:absolute;top:16px;right:22px;color:#fff;font-size:38px;
+               line-height:1;background:none;border:0;cursor:pointer;padding:0;width:auto;height:auto}
+  .noimg{display:flex;align-items:center;justify-content:center;font-size:44px;background:#e3ecd6}
+  .animal .body{padding:10px 12px 14px}
+  .animal .top{display:flex;justify-content:space-between;align-items:center}
+  .small{font-size:13px;color:#666;margin:2px 0 8px}
+  button.star{background:none;color:#999;font-size:24px;padding:0 4px;line-height:1}
+  button.star.on{color:#e0a100}
+</style>
+{% endblock %}

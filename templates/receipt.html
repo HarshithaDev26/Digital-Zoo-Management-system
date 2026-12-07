@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card rcpt">
+  <h2 style="margin-top:0">🦁 Payment receipt</h2>
+  <div class="badge ok">PAID</div>
+  <table>
+    <tr><th>Booking code</th><td><b>{{ b.code }}</b></td></tr>
+    <tr><th>Visitor</th><td>{{ u.full_name or u.username }}{% if u.phone %} · {{ u.phone }}{% endif %}</td></tr>
+    <tr><th>Visit date</th><td>{{ b.visit_date|fdate }}</td></tr>
+    <tr><th>Tickets</th><td>{{ b['items'] }}</td></tr>
+    <tr><th>Amount paid</th><td><b>₹{{ '%g'|format(b.total) }}</b></td></tr>
+    <tr><th>Paid by</th><td>{{ b.pay_via }}</td></tr>
+    <tr><th>Reference</th><td>{{ b.pay_ref }}</td></tr>
+    <tr><th>Paid on</th><td>{{ b.paid_at }}</td></tr>
+  </table>
+  <p class="noprint"><button onclick="window.print()">Print</button>
+    <a class="btn grey" href="{{ url_for('payments') }}">Back</a></p>
+</div>
+<style>.rcpt{max-width:520px;margin:auto}.rcpt th{width:38%}@media print{header,nav,.noprint{display:none}body{background:#fff}}</style>
+{% endblock %}

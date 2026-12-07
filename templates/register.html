@@ -1,0 +1,30 @@
+{% extends "auth_base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Register{% endblock %}
+{% block heading %}Create your account{% endblock %}
+{% block subtitle %}Book zoo tickets and follow your favourite animals{% endblock %}
+{% block content %}
+<form method="post" autocomplete="on">
+  <label class="sr" for="full_name">Full name</label>
+  <div class="inp">{{ icon('user') }}<input id="full_name" name="full_name" value="{{ form.full_name }}" maxlength="60" placeholder="Full name" required></div>
+
+  <label class="sr" for="username">Username</label>
+  <div class="inp">{{ icon('paw') }}<input id="username" name="username" value="{{ form.username }}" placeholder="Username" autocomplete="username"
+         pattern="[A-Za-z0-9._]{3,30}" title="3-30 letters, numbers, dots or underscores" required></div>
+
+  <label class="sr" for="phone">Phone (10 digits, starting with 6, 7, 8 or 9)</label>
+  <div class="inp">{{ icon('message') }}<input id="phone" name="phone" value="{{ form.phone }}" inputmode="numeric" maxlength="14" placeholder="Phone (10 digits, starts with 6, 7, 8 or 9)"
+         pattern="(\+?91[\s\-]?)?[6-9][0-9]{9}" title="10 digits, starting with 6, 7, 8 or 9" required></div>
+
+  <label class="sr" for="password">Password (at least 6 characters)</label>
+  <div class="inp">{{ icon('lock') }}<input id="password" type="password" name="password" placeholder="Password (at least 6 characters)" autocomplete="new-password" minlength="6" required>
+    <button type="button" class="toggle" data-target="password" aria-label="Show password">{{ icon('eye') }}</button></div>
+
+  <label class="sr" for="confirm">Confirm password</label>
+  <div class="inp">{{ icon('lock') }}<input id="confirm" type="password" name="confirm" placeholder="Confirm password" autocomplete="new-password" minlength="6" required>
+    <button type="button" class="toggle" data-target="confirm" aria-label="Show password">{{ icon('eye') }}</button></div>
+
+  <button class="primary">{{ icon('sprout') }}Create account</button>
+</form>
+<p class="alt">Already registered? <a href="{{ url_for('login') }}">Log in</a></p>
+{% endblock %}

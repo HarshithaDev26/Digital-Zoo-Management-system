@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Payments</h2>
+<div class="nums">
+  <div><span>₹{{ '%g'|format(paid) }}</span>Paid</div>
+  <div><span>₹{{ '%g'|format(due) }}</span>Still to pay</div>
+  <div><span>₹{{ '%g'|format(refunded) }}</span>Refunded</div>
+</div>
+<div class="card small">
+  <b>How paying works:</b> when you book you choose <b>online</b> (scan the UPI QR code and pay within {{ window }} minutes or the booking is released)
+  or <b>at the entrance</b> (booking is confirmed now, pay at the counter on the visit day). Cancelled paid bookings are refunded.
+</div>
+<div class="table-wrap"><table>
+  <tr><th>Code</th><th>Visit date</th><th>Total</th><th>Payment</th><th>Details</th><th></th></tr>
+  {% for b in bookings %}
+  <tr>
+    <td><b>{{ b.code }}</b></td><td>{{ b.visit_date|fdate }}</td><td>₹{{ '%g'|format(b.total) }}</td>
+    <td><span class="badge {{ b.pay_css }}">{{ b.pay_label }}</span></td>
+    <td class="small">{{ b.pay_via }}{% if b.pay_ref %}<br>{{ b.pay_ref }}{% endif %}</td>
+    <td>
+      {% if b.can_pay %}<a class="btn" href="{{ url_for('pay', bid=b.id) }}">Pay online</a>{% endif %}
+      {% if b.can_receipt %}<a class="btn grey" href="{{ url_for('receipt', bid=b.id) }}">Receipt</a>{% endif %}
+    </td>
+  </tr>
+  {% else %}<tr><td colspan="6">No bookings yet.</td></tr>{% endfor %}
+</table></div>
+<style>
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+  .nums div{background:#fff;border-radius:10px;padding:12px;font-size:13px;color:#555;box-shadow:0 1px 4px #0002}
+  .nums span{display:block;font-size:22px;font-weight:700;color:#223}
+  .small{font-size:13px;color:#666}
+</style>
+{% endblock %}

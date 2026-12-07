@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Assign Tasks</h2>
+<p class="small" style="margin:0 0 12px">Work is assigned <b>before</b> the day it is done. Every morning each staff member automatically gets their standard duties for today and tomorrow; you can add extra tasks here. Staff see them in <i>My Work → My Daily Tasks</i> and mark them done.</p>
+
+<div class="grid">
+<form method="post" action="{{ url_for('assign_task_add') }}" class="card">
+  <h4 style="margin:0 0 8px">➕ Assign a task</h4>
+  <label>Staff member</label>
+  <select name="staff_id" required><option value="">-- Select --</option>
+    {% for s in staff %}<option value="{{ s.id }}">{{ s.name }} – {{ s.role }}</option>{% endfor %}</select>
+  <label>Date</label><input type="date" name="task_date" value="{{ date if date >= today else today }}" min="{{ today }}" required>
+  <label>Task</label><input name="title" minlength="3" maxlength="80" required placeholder="e.g. Deep clean the otter pool">
+  <label>Details (optional)</label><input name="details" maxlength="300" placeholder="Any instructions">
+  <br><br><button>Assign</button>
+</form>
+
+<div class="card">
+  <h4 style="margin:0 0 8px">View a day</h4>
+  <form method="get" style="display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+    <div><label>Date</label><input type="date" name="date" value="{{ date }}"></div><button>Show</button></form>
+  {% if can_edit %}
+  <form method="post" action="{{ url_for('assign_task_auto') }}" style="margin-top:14px">
+    <input type="hidden" name="task_date" value="{{ date }}">
+    <button style="background:#3a86a8">Assign standard duties to everyone for this day</button></form>
+  {% endif %}
+</div>
+</div>
+
+<div class="table-wrap"><table>
+  <tr><th>Staff</th><th>Task</th><th>Details</th><th>Assigned by</th><th>Status</th><th></th></tr>
+  {% for r in rows %}
+  <tr><td><b>{{ r.name }}</b><div class="small">{{ r.role }}</div></td><td>{{ r.title }}</td><td>{{ r.details or '—' }}</td><td>{{ r.assigned_by }}</td>
+    <td>{% if r.status == 'Done' %}<span class="badge ok">✔ Done {{ r.done_at[11:] if r.done_at else '' }}</span>{% else %}<span class="badge wait">Pending</span>{% endif %}</td>
+    <td>{% if r.status == 'Pending' and can_edit %}<form class="inline" method="post" action="{{ url_for('assign_task_delete', tid=r.id) }}" onsubmit="return confirm('Remove this task?')"><button class="red">Remove</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6">No tasks assigned for this day yet.</td></tr>{% endfor %}
+</table></div>
+<style>.small{font-size:13px;color:#666}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start;margin-bottom:12px}</style>
+{% endblock %}

@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="card slip">
+  <div class="top"><div><h2 style="margin:0">🦁 Digital Zoo</h2><div class="small">Payslip – {{ month_name }}</div></div>
+    <span class="badge {{ 'ok' if r.status == 'Paid' else 'wait' }}">{{ r.status|upper }}</span></div>
+  <table class="info">
+    <tr><th>Employee</th><td>{{ r.name }}</td><th>Role</th><td>{{ r.role }}</td></tr>
+    <tr><th>Staff ID</th><td>#{{ r.staff_id }}</td><th>Phone</th><td>{{ staff.phone if staff else '—' }}</td></tr>
+  </table>
+  <table class="amt">
+    <tr><th>Earnings</th><th class="r">₹</th></tr>
+    <tr><td>Base salary</td><td class="r">{{ '{:,.2f}'.format(r.base) }}</td></tr>
+    <tr><td>Allowance</td><td class="r">{{ '{:,.2f}'.format(r.allowance) }}</td></tr>
+    <tr><td>Bonus</td><td class="r">{{ '{:,.2f}'.format(r.bonus) }}</td></tr>
+    <tr><th>Deductions</th><th class="r"></th></tr>
+    <tr><td>Deductions{% if r.note %} <span class="small">({{ r.note }})</span>{% endif %}</td><td class="r">{{ '{:,.2f}'.format(r.deductions) }}</td></tr>
+    <tr class="net"><td>Net salary</td><td class="r">₹{{ '{:,.2f}'.format(r.net) }}</td></tr>
+  </table>
+  {% if r.paid_at %}<p class="small">Paid on {{ r.paid_at }} by {{ r.paid_via }}.</p>{% endif %}
+  <p class="small">This is a computer-generated payslip.</p>
+  <p class="noprint"><button onclick="window.print()">Print</button>
+    <a class="btn grey" href="javascript:history.back()">Back</a></p>
+</div>
+<style>
+  .slip{max-width:640px;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+  .small{font-size:13px;color:#666}.r{text-align:right}
+  table.info th{width:18%;background:none;color:#667}table.amt{margin-top:12px}
+  tr.net td{font-size:18px;font-weight:700;background:#d8f3dc}
+  @media print{header,nav,.noprint{display:none}body{background:#fff}.card{box-shadow:none}}
+</style>
+{% endblock %}

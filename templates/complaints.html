@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Complaints</h2>
+<div class="nums">
+  {% for s in statuses %}<a href="{{ url_for('complaints', status=s) }}"><span>{{ counts[s] }}</span>{{ s }}</a>{% endfor %}
+</div>
+
+{% if is_staff %}
+<form method="post" action="{{ url_for('complaint_new') }}" class="card">
+  <h3 style="margin:0 0 6px">Raise a complaint to the admin</h3>
+  <div class="frm">
+    <div><label>About</label>
+      <select name="category" required><option value="">Choose…</option>
+        {% for c in categories %}<option {% if form.get('category') == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+    <div><label>Priority</label>
+      <select name="priority" required>
+        {% for p in ['Low','Medium','High'] %}<option {% if (form.get('priority') or 'Medium') == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></div>
+  </div>
+  <label>Title</label>
+  <input name="subject" maxlength="80" value="{{ form.get('subject','') }}" placeholder="e.g. Lion enclosure gate lock is loose" required>
+  <label>What is the problem?</label>
+  <textarea name="details" rows="4" maxlength="1000" required placeholder="Describe where it is and what is wrong">{{ form.get('details','') }}</textarea>
+  <br><br><button>Send complaint</button>
+</form>
+{% endif %}
+
+<form method="get" class="card filters">
+  <div><label>Status</label><select name="status"><option value="">All</option>
+    {% for s in statuses %}<option {% if status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></div>
+  <div><label>About</label><select name="category"><option value="">All</option>
+    {% for c in categories %}<option {% if category == c %}selected{% endif %}>{{ c }}</option>{% endfor %}</select></div>
+  <button>Filter</button><a class="btn grey" href="{{ url_for('complaints') }}">Clear</a>
+</form>
+
+{% for c in rows %}
+<div class="card cmp {{ c.priority|lower }}">
+  <div class="head">
+    <div><b>#{{ c.id }} · {{ c.subject }}</b><div class="small">{{ c.category }}{% if not is_staff %} · by {{ c.by_name }}{% endif %} · {{ c.created_at }}</div></div>
+    <div><span class="badge {{ 'late' if c.priority == 'High' else 'wait' if c.priority == 'Medium' else 'grey' }}">{{ c.priority }}</span>
+      <span class="badge {{ 'late' if c.status == 'Open' else 'wait' if c.status == 'In Progress' else 'ok' }}">{{ c.status }}</span></div>
+  </div>
+  <p>{{ c.details }}</p>
+  {% if c.reply %}<div class="reply"><b>Admin reply</b> ({{ c.replied_by }}, {{ c.updated_at }}): {{ c.reply }}</div>{% endif %}
+  {% if is_admin %}
+  <form method="post" action="{{ url_for('complaint_update', cid=c.id) }}" class="upd">
+    <select name="status" style="width:auto">{% for s in statuses %}<option {% if c.status == s %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+    <input name="reply" maxlength="500" value="{{ c.reply or '' }}" placeholder="Reply to staff (optional)" style="flex:1;min-width:200px">
+    <button>Update</button>
+  </form>
+  {% endif %}
+  {% if is_staff and c.status == 'Open' %}
+  <form method="post" action="{{ url_for('complaint_withdraw', cid=c.id) }}" onsubmit="return confirm('Withdraw this complaint?')"><button class="red">Withdraw</button></form>
+  {% endif %}
+</div>
+{% else %}
+<div class="card">No complaints found.</div>
+{% endfor %}
+{% if not is_admin and not is_staff %}<p class="small">Only the admin can reply to or close complaints.</p>{% endif %}
+
+<style>
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:16px}
+  .nums a{background:#fff;border-radius:10px;padding:12px;text-decoration:none;color:#555;font-size:13px;box-shadow:0 1px 4px #0002}
+  .nums span{display:block;font-size:24px;font-weight:700;color:#223}
+  .frm{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  textarea{width:100%;padding:8px;border:1px solid #bbb;border-radius:6px;font-family:inherit}
+  .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}.filters select{min-width:160px}
+  .cmp{border-left:5px solid #95d5b2}.cmp.high{border-left-color:#c0392b}.cmp.medium{border-left-color:#e9b100}
+  .cmp .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .small{font-size:13px;color:#666}
+  .reply{background:#f1f5f0;border-radius:8px;padding:8px 12px;font-size:14px;margin-bottom:10px}
+  .upd{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+{% endblock %}

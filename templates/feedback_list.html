@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Visitor Feedback</h2>
+
+<div class="card">
+  <div class="nums">
+    <div><span>{{ '%.1f'|format(summary.overall) }} / 5</span>Overall<small>{{ summary.count }} review(s)</small></div>
+    <div><span>{{ '%.1f'|format(summary.animals) }}</span>Animals</div>
+    <div><span>{{ '%.1f'|format(summary.cleanliness) }}</span>Cleanliness</div>
+    <div><span>{{ '%.1f'|format(summary.service) }}</span>Staff &amp; service</div>
+  </div>
+  <div class="spread">
+    {% for n in [5,4,3,2,1] %}
+    {% set c = spread.get(n, 0) %}
+    <div class="bar"><span>{{ n }}★</span><div><i style="width:{{ (c * 100 / summary.count)|round if summary.count else 0 }}%"></i></div><span>{{ c }}</span></div>
+    {% endfor %}
+  </div>
+</div>
+
+<form method="get" class="card filters">
+  <div><label>Search</label><input name="q" value="{{ q }}" placeholder="Comment, visitor or booking code"></div>
+  <div><label>Overall rating</label>
+    <select name="stars"><option value="">All</option>
+      {% for n in [5,4,3,2,1] %}<option value="{{ n }}" {% if stars == n|string %}selected{% endif %}>{{ n }} star{{ 's' if n > 1 }}</option>{% endfor %}
+    </select></div>
+  <button>Filter</button>
+  {% if q or stars %}<a class="btn grey" href="{{ url_for('feedback_list') }}">Clear</a>{% endif %}
+</form>
+
+{% for f in rows %}
+<div class="card fb">
+  <div class="top">
+    <span><b>{{ f.full_name or f.username or 'Visitor' }}</b> <span class="small">· visited {{ f.visit_date|fdate }} · {{ f.code }}</span></span>
+    <span class="small">{{ f.created_at }}</span>
+  </div>
+  <div class="stars">
+    <span class="s">{{ '★' * f.rating }}<span class="off">{{ '★' * (5 - f.rating) }}</span></span> Overall
+    <span class="small">&nbsp; Animals {{ f.animals }}/5 · Cleanliness {{ f.cleanliness }}/5 · Staff &amp; service {{ f.service }}/5</span>
+  </div>
+  {% if f.comment %}<p class="comment">“{{ f.comment }}”</p>{% endif %}
+</div>
+{% else %}
+<div class="card">No feedback yet.</div>
+{% endfor %}
+
+<style>
+  .small{font-size:13px;color:#666}
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+  .nums div{background:#f1f5f0;border-radius:8px;padding:10px 12px;font-size:13px;color:#555}
+  .nums span{display:block;font-size:20px;font-weight:700;color:#223}
+  .nums small{display:block;color:#777;margin-top:2px}
+  .spread{margin-top:14px;max-width:420px}
+  .bar{display:grid;grid-template-columns:34px 1fr 30px;gap:8px;align-items:center;font-size:13px;margin:3px 0}
+  .bar div{background:#e3e8e3;border-radius:6px;height:10px;overflow:hidden}
+  .bar i{display:block;height:100%;background:#e0a100}
+  .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+  .filters input,.filters select{max-width:260px}
+  .fb .top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .s{color:#e0a100;font-size:18px}.s .off{color:#ddd}
+  .comment{margin:8px 0 0}
+</style>
+{% endblock %}

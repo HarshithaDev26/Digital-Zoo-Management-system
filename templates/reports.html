@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Reports</h2>
+
+<form method="get" class="card filters">
+  <div><label>Daily figures for</label><input type="date" name="date" value="{{ date }}" max="{{ today }}"></div>
+  <input type="hidden" name="month" value="{{ month }}">
+  <button>Show day</button>
+</form>
+
+<div class="card">
+  <b>{{ day.label }}</b>
+  <div class="nums">
+    <div><span>{{ day.bookings }}</span>Bookings<small>{{ day.cancelled }} cancelled · {{ day.new_bookings }} made on this date</small></div>
+    <div><span>{{ day.tickets }}</span>Tickets<small>{{ day.online }} online · {{ day.walkin }} offline</small></div>
+    <div><span>₹{{ '{:,.2f}'.format(day.revenue) }}</span>Revenue</div>
+    <div><span>₹{{ '{:,.2f}'.format(day.expenses) }}</span>Expenses</div>
+    <div><span style="color:{{ '#1b7a43' if day.profit >= 0 else '#c0392b' }}">₹{{ '{:,.2f}'.format(day.profit) }}</span>Profit</div>
+  </div>
+  {% if day.types %}<p class="small">Tickets: {% for t in day.types %}{{ t.n }} {{ t.ticket_type }} (₹{{ '%g'|format(t.rev) }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</div>
+
+<h2>Monthly report</h2>
+<form method="get" class="card filters">
+  <div><label>Month</label><input type="month" name="month" value="{{ month }}" max="{{ today[:7] }}" placeholder="YYYY-MM" pattern="\d{4}-\d{2}" title="Year-month, for example 2026-10"></div>
+  <input type="hidden" name="date" value="{{ date }}">
+  <button>Show month</button>
+  <a class="btn" href="{{ url_for('report_excel', month=month) }}">⬇ Download Excel</a>
+  <a class="btn" href="{{ url_for('report_pdf', month=month) }}">⬇ Download PDF</a>
+</form>
+
+{% set T = rep.totals %}
+<div class="card">
+  <b>{{ rep.title }}</b>
+  <div class="nums">
+    <div><span>₹{{ '{:,.2f}'.format(T.revenue) }}</span>Revenue</div>
+    <div><span>₹{{ '{:,.2f}'.format(T.expenses) }}</span>Expenses</div>
+    <div><span style="color:{{ '#1b7a43' if T.profit >= 0 else '#c0392b' }}">₹{{ '{:,.2f}'.format(T.profit) }}</span>Profit</div>
+    <div><span>{{ T.tickets }}</span>Tickets<small>{{ T.online }} online · {{ T.walkin }} offline</small></div>
+    <div><span>{{ T.bookings }}</span>Bookings<small>{{ T.cancelled }} cancelled</small></div>
+    <div><span>₹{{ '{:,.0f}'.format(T.rev_online) }}</span>Received online</div>
+    <div><span>₹{{ '{:,.0f}'.format(T.rev_cash) }}</span>Received in cash</div>
+    <div><span>₹{{ '{:,.0f}'.format(T.rev_upi) }}</span>Received by UPI at the counter</div>
+  </div>
+  <p class="small">
+    {% if rep.best %}Highest revenue day: <b>{{ rep.best.label }}</b> (₹{{ '%g'|format(rep.best.revenue) }}).{% endif %}
+    {% if rep.busiest %}Busiest day: <b>{{ rep.busiest.label }}</b> ({{ rep.busiest.tickets }} tickets).{% endif %}
+  </p>
+</div>
+
+<div class="card">
+  <h3 style="margin:0 0 6px">📊 Graphs – {{ rep.title }}</h3>
+  <div class="legend"><i style="background:#2f6b46"></i> Revenue <i style="background:#d1495b"></i> Expenses</div>
+  {{ charts.daily }}
+  <div class="chartgrid">
+    <div><h4>Expenses by category</h4>{{ charts.cats or 'No expenses yet.' }}</div>
+    <div><h4>Revenue received by payment type</h4>{{ charts.mix or 'No revenue yet.' }}</div>
+    <div><h4>Revenue by ticket type</h4>{{ charts.types or 'No tickets yet.' }}</div>
+  </div>
+</div>
+
+<div class="table-wrap">
+<table>
+  <tr><th>Date</th><th>Day</th><th>Bookings</th><th>Cancelled</th><th>Online</th><th>Offline</th><th>Tickets</th><th>Revenue</th><th>Expenses</th><th>Profit</th></tr>
+  {% for d in rep.days if d.date <= today %}
+  <tr {% if not d.tickets and not d.expenses %}style="color:#999"{% endif %}>
+    <td>{{ d.label }}</td><td>{{ d.weekday }}</td><td>{{ d.bookings }}</td><td>{{ d.cancelled }}</td>
+    <td>{{ d.online }}</td><td>{{ d.walkin }}</td><td>{{ d.tickets }}</td>
+    <td>₹{{ '{:,.2f}'.format(d.revenue) }}</td><td>₹{{ '{:,.2f}'.format(d.expenses) }}</td>
+    <td style="color:{{ '#1b7a43' if d.profit >= 0 else '#c0392b' }}">₹{{ '{:,.2f}'.format(d.profit) }}</td>
+  </tr>
+  {% endfor %}
+  <tr style="font-weight:700;background:#e3ecd6">
+    <td colspan="2">TOTAL</td><td>{{ T.bookings }}</td><td>{{ T.cancelled }}</td><td>{{ T.online }}</td><td>{{ T.walkin }}</td><td>{{ T.tickets }}</td>
+    <td>₹{{ '{:,.2f}'.format(T.revenue) }}</td><td>₹{{ '{:,.2f}'.format(T.expenses) }}</td><td>₹{{ '{:,.2f}'.format(T.profit) }}</td>
+  </tr>
+</table>
+</div>
+<p class="small">Revenue is counted on the visit date and assumes everyone who booked came. Cancelled bookings are not counted. Profit = ticket revenue − expenses recorded on the Expenses page.
+{% if rep.upcoming.tickets %}<br><b>Pre-booked for later dates this month (not counted above):</b> {{ rep.upcoming.tickets }} ticket(s) worth ₹{{ '{:,.2f}'.format(rep.upcoming.revenue) }}.{% endif %}</p>
+
+<style>
+  .small{font-size:13px;color:#666}
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+  .nums div{background:#eee3cb;border-radius:8px;padding:10px 12px;font-size:13px;color:#555}
+  .nums span{display:block;font-size:20px;font-weight:700;color:#223}
+  .nums small{display:block;color:#777;margin-top:2px}
+  .filters{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+  .filters input{max-width:220px}
+  .legend{font-size:13px;color:#555;margin:0 0 4px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin:0 4px 0 12px;vertical-align:-1px}
+  .chartgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:14px}
+  .chartgrid h4{margin:0 0 6px;font-size:14px;color:#334}
+</style>
+{% endblock %}

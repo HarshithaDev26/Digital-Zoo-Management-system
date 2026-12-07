@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Payroll – {{ month_name }}</h2>
+
+<form method="get" class="card bar">
+  <div><label>Month</label><select name="month" onchange="this.form.submit()">
+    {% for v, l in months %}<option value="{{ v }}" {% if v == month %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="links">
+    <a class="btn grey" href="{{ url_for('payroll_salaries') }}">Salary structure</a>
+    <a class="btn grey" href="{{ url_for('payroll_export', month=month) }}">⬇ Excel</a>
+  </div>
+</form>
+
+<div class="nums">
+  <div><span>₹{{ '{:,.2f}'.format(total) }}</span>Total payroll</div>
+  <div><span style="color:#1b7a43">₹{{ '{:,.2f}'.format(paid) }}</span>Paid</div>
+  <div><span style="color:#c0392b">₹{{ '{:,.2f}'.format(pending) }}</span>Still to pay ({{ n_pending }})</div>
+</div>
+
+{% if future %}<div class="card small">This month has not started yet, so payroll cannot be created.</div>{% endif %}
+{% if can_generate and is_admin %}
+<form method="post" action="{{ url_for('payroll_generate') }}" class="card gen">
+  <input type="hidden" name="month" value="{{ month }}">
+  <span>{{ missing }} staff member(s) have no payroll for {{ month_name }} yet.</span>
+  <button>Create payroll for {{ month_name }}</button>
+</form>
+{% elif can_generate %}<div class="card small">Payroll for {{ month_name }} has not been created yet. The admin creates it.</div>{% endif %}
+
+{% if rows %}
+<div class="table-wrap"><table>
+  <tr><th>Staff</th><th>Base</th><th>Allowance</th><th>Bonus</th><th>Deductions</th><th>Net salary</th><th>Status</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><b>{{ r.name }}</b><div class="small">{{ r.role }}</div></td>
+    <td>₹{{ '{:,.0f}'.format(r.base) }}</td><td>₹{{ '{:,.0f}'.format(r.allowance) }}</td>
+    <td>₹{{ '{:,.0f}'.format(r.bonus) }}</td><td>₹{{ '{:,.0f}'.format(r.deductions) }}{% if r.note %}<div class="small">{{ r.note }}</div>{% endif %}</td>
+    <td><b>₹{{ '{:,.2f}'.format(r.net) }}</b></td>
+    <td>{% if r.status == 'Paid' %}<span class="badge ok">Paid</span><div class="small">{{ r.paid_at }} · {{ r.paid_via }}</div>
+        {% else %}<span class="badge wait">Pending</span>{% endif %}</td>
+    <td class="act">
+      {% if r.status == 'Paid' %}<a class="btn grey" href="{{ url_for('payslip', pid=r.id) }}">Payslip</a>
+      {% elif can_pay(r.role) %}
+      <details><summary class="btn grey">Adjust</summary>
+        <form method="post" action="{{ url_for('payroll_adjust', pid=r.id) }}" class="adj">
+          <label>Bonus (₹)</label><input type="number" name="bonus" min="0" step="0.01" value="{{ r.bonus }}">
+          <label>Deductions (₹)</label><input type="number" name="deductions" min="0" step="0.01" value="{{ r.deductions }}">
+          <label>Note</label><input name="note" maxlength="100" value="{{ r.note or '' }}" placeholder="e.g. 2 days leave">
+          <br><br><button>Save</button></form></details>
+      <form class="inline" method="post" action="{{ url_for('payroll_pay', pid=r.id) }}" onsubmit="return confirm('Pay ₹{{ r.net }} to {{ r.name }}?')">
+        <select name="how" style="width:auto;padding:6px">{% for m in pay_modes %}<option>{{ m }}</option>{% endfor %}</select><button>Pay</button></form>
+      {% else %}<span class="small">{% if r.role == 'Administrator' %}Paid by the manager{% else %}Paid by the admin{% endif %}</span>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table></div>
+{% if mine and not future %}
+<form method="post" action="{{ url_for('payroll_pay_all') }}" class="card gen" onsubmit="return confirm('Pay all {{ mine|length }} pending salaries?')">
+  <input type="hidden" name="month" value="{{ month }}">
+  <span>Pay your {{ mine|length }} pending salaries (₹{{ '{:,.2f}'.format(mine|sum(attribute='net')) }}) at once:</span>
+  <select name="how" style="width:auto">{% for m in pay_modes %}<option>{{ m }}</option>{% endfor %}</select>
+  <button>Pay all</button>
+</form>
+{% endif %}
+{% elif not future and not can_generate %}<div class="card">No payroll rows for this month.</div>{% endif %}
+<p class="small">Net salary = base + allowance + bonus − deductions. Paying a salary adds it to <a href="{{ url_for('list_view', module='expenses') }}">Expenses</a> under “Salaries”, so profit in the reports includes it.</p>
+<div class="card small"><b>Who pays whom?</b> The <b>admin</b> pays the manager and all staff. The <b>Administrator's own salary</b> is approved and paid by the <b>manager</b>, so nobody approves their own salary. Add the Administrator once in <a href="{{ url_for('list_view', module='staff') }}">Staff</a> (role “Administrator”; no login is created).</div>
+
+<style>
+  .small{font-size:13px;color:#666}
+  .bar{display:flex;flex-wrap:wrap;gap:14px;align-items:end;justify-content:space-between}.bar select{min-width:180px}
+  .links{display:flex;gap:8px}
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}
+  .nums div{background:#fff;border-radius:10px;padding:12px;font-size:13px;color:#555;box-shadow:0 1px 4px #0002}
+  .nums span{display:block;font-size:22px;font-weight:700;color:#223}
+  .gen{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+  td.act{white-space:nowrap}td.act form,td.act details{display:inline-block;vertical-align:top;margin:0 4px 4px 0}
+  details summary{list-style:none;cursor:pointer;display:inline-block}details summary::-webkit-details-marker{display:none}
+  .adj{position:absolute;z-index:5;background:#fff;border-radius:10px;box-shadow:0 8px 24px #0003;padding:12px 16px;width:260px;margin-top:6px;white-space:normal}
+</style>
+{% endblock %}

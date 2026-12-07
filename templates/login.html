@@ -1,0 +1,18 @@
+{% extends "auth_base.html" %}
+{% from "_ui.html" import icon %}
+{% block title %}Login{% endblock %}
+{% block content %}
+<form method="post" autocomplete="on">
+  <label class="sr" for="username">Username</label>
+  <div class="inp">{{ icon('user') }}<input id="username" name="username" placeholder="Username" autocomplete="username" required></div>
+
+  <label class="sr" for="password">Password</label>
+  <div class="inp">{{ icon('lock') }}<input id="password" type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+    <button type="button" class="toggle" data-target="password" aria-label="Show password">{{ icon('eye') }}</button></div>
+
+  <button class="primary">{{ icon('paw') }}Log in</button>
+</form>
+<div class="or">or</div>
+<a class="ghost" href="{{ url_for('register') }}">{{ icon('users') }}New visitor? Create an account</a>
+<p class="alt">Create an account to book zoo tickets and follow your favourite animals.</p>
+{% endblock %}

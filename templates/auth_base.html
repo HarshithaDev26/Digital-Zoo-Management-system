@@ -1,0 +1,114 @@
+{% from "_ui.html" import icon, cine %}
+{% set msgs = get_flashed_messages(with_categories=true) %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Login{% endblock %} | FunJoy Zoo Management System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --moss:#24503a; --moss-dark:#1b3a28; --primary:#2f6b46; --primary-dark:#235336; --sage:#7fae7a; --terra:#b9693a; --gold:#d0a04a; --ink:#26302a; --muted:#6f7a72; --line:#e3dece;
+    --font-display:'Cormorant Garamond',Georgia,'Times New Roman',serif;
+    --font-body:'DM Sans','Segoe UI',system-ui,-apple-system,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;min-height:100vh;font-family:var(--font-body);color:var(--ink);background:#f7f0e0;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+  .ic{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .split{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);min-height:100vh;padding:16px;gap:16px}
+
+  /* ---------- left: the living jungle ---------- */
+  .art{position:relative;overflow:hidden;border-radius:36px;color:#fffaf0;display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;padding:0 clamp(28px,5vw,80px) 90px;justify-content:flex-end!important;isolation:isolate;
+       background:#0f1d14}
+  .art > .cine{position:absolute}
+  .art > *:not(.cine){position:relative;z-index:2}
+  .brand{display:flex;align-items:center;gap:12px;position:absolute!important;top:34px;left:clamp(28px,5vw,80px)}
+  .brand .logo{width:44px;height:44px;border-radius:15px 15px 15px 4px;display:grid;place-items:center;color:#1b3a28;background:linear-gradient(140deg,#e7c57a,#d0a04a)}
+  .brand b{font-family:var(--font-display);font-weight:600;font-size:22px;line-height:1.05;display:block;color:#fffaf0}
+  .brand small{display:block;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#e8dcbc;font-weight:600;margin-top:2px}
+  .art h1{font-family:var(--font-display);font-weight:500;font-size:clamp(52px,6vw,92px);line-height:.95;margin:0;letter-spacing:-.01em;font-weight:600;color:#fffaf0;text-shadow:0 4px 24px rgba(0,0,0,.35)}
+  .art p{margin:18px 0 0;font-size:clamp(15px,1.3vw,17px);color:#efe6cf;max-width:380px;display:flex;align-items:center;gap:10px}
+  .art p::before{content:"";width:22px;height:2px;background:var(--gold);border-radius:2px;flex:none}
+  .art .pills{display:none}
+
+  /* ---------- right: the form ---------- */
+  .formside{position:relative;background:#fffcf5;border-radius:36px;display:flex;align-items:center;justify-content:center;padding:40px clamp(20px,4vw,64px)}
+  .wrap{position:relative;width:100%;max-width:410px;animation:rise .7s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+  .wrap h2{font-family:var(--font-display);font-weight:500;font-size:clamp(32px,3.2vw,42px);color:var(--moss-dark);margin:0;letter-spacing:-.02em;line-height:1.1}
+  .wrap h2::after{content:"";display:block;width:44px;height:3px;border-radius:3px;margin-top:12px;background:var(--terra)}
+  .wrap .sub{color:var(--muted);margin:14px 0 26px;font-size:15px}
+  .flash{display:flex;gap:10px;padding:12px 16px;border-radius:14px;margin-bottom:14px;font-weight:500;font-size:14px;border:1px solid transparent}
+  .flash.success{background:#e8f2e6;color:#2d5a3b;border-color:#cfe3cf}
+  .flash.error{background:#fbe9e6;color:#8c3030;border-color:#f1cdc8}
+  .inp{position:relative;display:flex;align-items:center;margin-bottom:14px}
+  .inp > .ic{position:absolute;left:18px;color:#7d8a80;pointer-events:none}
+  .inp input{width:100%;height:54px;border-radius:999px;border:1.5px solid var(--line);background:#fff;padding:0 54px 0 52px;font:inherit;font-size:15px;color:var(--ink);transition:border-color .2s,box-shadow .2s}
+  .inp input::placeholder{color:#a0a89f}
+  .inp input:focus{outline:0;border-color:#4f8a62;box-shadow:0 0 0 4px rgba(79,138,98,.2)}
+  .inp .toggle{position:absolute;right:8px;top:7px;width:40px;height:40px;border-radius:50%;border:0;background:transparent;color:#7d8a80;cursor:pointer;display:grid;place-items:center;padding:0;font-size:0}
+  .inp .toggle:hover{background:#e3ecd6;color:var(--moss)}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .primary{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:54px;border-radius:999px;border:0;cursor:pointer;margin-top:8px;color:#fff;font:600 15.5px var(--font-body);
+       background:var(--moss);box-shadow:0 12px 26px rgba(27,58,40,.25);transition:transform .2s,box-shadow .2s,background .2s}
+  .primary:hover{transform:translateY(-2px);box-shadow:0 16px 32px rgba(27,58,40,.32);background:var(--moss-dark)}
+  .primary .ic{width:21px;height:21px}
+  .or{display:flex;align-items:center;gap:14px;color:#9aa398;font-size:13px;margin:20px 0}
+  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
+  .ghost{display:flex;align-items:center;justify-content:center;gap:10px;height:52px;border-radius:999px;border:1.6px solid #d8cfae;color:var(--moss);font-weight:600;font-size:15px;
+       text-decoration:none;background:transparent;transition:background .2s,border-color .2s,transform .2s}
+  .ghost:hover{background:#e3ecd6;border-color:#4f8a62;transform:translateY(-2px)}
+  .alt{text-align:center;margin-top:20px;font-size:14px;color:var(--muted)}
+  .alt a{color:var(--terra);font-weight:700}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+  /* ---------- tablet / phone ---------- */
+  @media (max-width:900px){
+    .split{grid-template-columns:1fr;padding:12px;gap:8px}
+    .art{min-height:420px;padding:100px 24px 40px;border-radius:28px}
+    .art h1{margin-top:0;font-size:clamp(40px,12vw,60px)}
+    .brand{left:24px;top:24px}
+    .formside{padding:28px 14px 40px;align-items:flex-start}
+  }
+</style>
+{% include "_anim.html" %}
+</head>
+<body>
+{% include "_icons.html" %}
+<div class="split">
+  <section class="art" aria-label="FunJoy Zoo">
+    {{ cine() }}
+    <div class="brand"><span class="logo">{{ icon('paw') }}</span><span><b>FunJoy Zoo</b><small>Management System</small></span></div>
+    <h1>Welcome to<br>FunJoy Zoo</h1>
+    <p>Explore &middot; Care &middot; Conserve</p>
+    <div class="pills"><span>Wild</span><span>Domestic</span><span>Birds</span></div>
+  </section>
+
+  <section class="formside">
+    <div class="wrap">
+      <h2>{% block heading %}Welcome Back!{% endblock %}</h2>
+      <p class="sub">{% block subtitle %}Sign in to manage the zoo efficiently{% endblock %}</p>
+      {% for cat, msg in msgs %}<div class="flash {{ cat }}" role="alert">{{ msg }}</div>{% endfor %}
+      {% block content %}{% endblock %}
+    </div>
+  </section>
+</div>
+<script>
+  document.querySelectorAll('.toggle').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var input = document.getElementById(btn.dataset.target);
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+      btn.querySelector('use').setAttribute('href', show ? '#i-eye-off' : '#i-eye');
+    });
+  });
+  var first = document.getElementById('username') || document.getElementById('full_name');
+  if (first && window.innerWidth > 900) first.focus();
+</script>
+</body>
+</html>

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Feedback</h2>
+<p class="small">Booking <b>{{ b.code }}</b> · visit on {{ b.visit_date|fdate }}</p>
+
+<form method="post" class="card fb-card">
+  {% for key, label in fields %}
+  <div class="fb-row">
+    <span class="fb-label">{{ label }}</span>
+    <span class="fb-stars">
+      {% for n in range(1, 6) %}
+      <label><input type="radio" name="{{ key }}" value="{{ n }}" required
+        {% if old and old[key] == n %}checked{% endif %} {% if old %}disabled{% endif %}><span>{{ n }}</span></label>
+      {% endfor %}
+    </span>
+  </div>
+  {% endfor %}
+  <p class="small" style="margin:6px 0 12px">1 = poor, 5 = excellent</p>
+
+  <label for="comment">Comments (optional)</label>
+  <textarea id="comment" name="comment" rows="4" maxlength="500"
+            {% if old %}disabled{% endif %}>{{ old.comment if old else '' }}</textarea>
+
+  {% if old %}
+    <p class="small" style="margin-top:12px">You already gave feedback on {{ old.created_at }}. Thank you!</p>
+    <a class="btn grey" href="{{ url_for('my_bookings') }}">Back to My Bookings</a>
+  {% else %}
+    <button>Submit feedback</button>
+    <a class="btn grey" href="{{ url_for('my_bookings') }}">Cancel</a>
+  {% endif %}
+</form>
+
+<style>
+  .fb-card{max-width:560px}
+  .small{font-size:13px;color:#666}
+  .fb-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e3e8e3;flex-wrap:wrap}
+  .fb-label{font-weight:600}
+  .fb-stars{display:flex;gap:6px}
+  .fb-stars label{margin:0;cursor:pointer}
+  .fb-stars input{position:absolute;opacity:0;width:0;height:0}
+  .fb-stars span{display:inline-block;min-width:38px;text-align:center;padding:7px 0;border:1.5px solid #b9c8b9;border-radius:8px;font-weight:600;background:#fff}
+  .fb-stars input:checked + span{background:#2f6b3f;border-color:#2f6b3f;color:#fff}
+  .fb-stars input:focus-visible + span{outline:2px solid #2f6b3f;outline-offset:2px}
+  .fb-card textarea{width:100%;box-sizing:border-box}
+</style>
+{% endblock %}

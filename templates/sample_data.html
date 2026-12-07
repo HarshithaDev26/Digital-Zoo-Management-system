@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Sample data</h2>
+<div class="card">
+  <p style="margin-top:0">Your zoo is new, so there are hardly any ticket sales yet and the salaries make profit look negative.
+  This tool fills the system with <b>demo visitors and running costs</b> so the Dashboard and the monthly reports look realistic for a demonstration.</p>
+  <ul>
+    <li>Walk-in tickets for every open day from the 1st of last month until now (today counts only the hours that have passed) (about 90–125 visitors on weekdays, 170–230 on weekends).</li>
+    <li>Normal running costs: animal feed, medicines, electricity and water, repairs, cleaning.</li>
+    <li>Your real records, bookings and salaries are <b>not touched</b>.</li>
+    <li>Everything is marked as sample. The Dashboard and the reports say so, and one click removes it all.</li>
+  </ul>
+  {% if c.tickets or c.expenses %}
+  <div class="nums">
+    <div><span>{{ c.tickets }}</span>sample tickets</div>
+    <div><span>₹{{ '{:,.0f}'.format(c.revenue) }}</span>sample revenue</div>
+    <div><span>₹{{ '{:,.0f}'.format(c.spent) }}</span>sample expenses ({{ c.expenses }} entries)</div>
+  </div>
+  {% endif %}
+  <div class="acts">
+    <form method="post" action="{{ url_for('sample_load') }}"
+          onsubmit="return confirm('Load sample data? Any earlier sample data is replaced.')">
+      <label class="chk"><input type="checkbox" name="costs" value="1"> Also add sample running costs (feed, medicines, bills, repairs)</label>
+      <button>{% if c.tickets or c.expenses %}Reload{% else %}Load{% endif %} sample data</button></form>
+    {% if c.tickets or c.expenses %}
+    <form method="post" action="{{ url_for('sample_remove') }}" onsubmit="return confirm('Remove all sample data?')">
+      <button class="red">Remove sample data</button></form>
+    {% endif %}
+  </div>
+  <p class="small">Tip: before a real launch, press <b>Remove sample data</b>.</p>
+</div>
+<div class="card" style="border-left:5px solid #c0392b">
+  <h3 style="margin-top:0">Start the costs again from zero</h3>
+  <p>Deletes <b>every expense record</b> (real and sample) and the <b>payroll records</b>, because paid salaries were saved as expenses.
+  Your staff, the salary amounts in <i>Salary structure</i>, tickets and bookings are not touched. <b>This cannot be undone.</b></p>
+  <form method="post" action="{{ url_for('clear_all_expenses') }}" class="acts" onsubmit="return confirm('Delete ALL expenses and payroll records? This cannot be undone.')">
+    <input name="confirm" placeholder="Type DELETE to confirm" autocomplete="off" style="max-width:240px" required>
+    <button class="red">Delete all expenses</button>
+  </form>
+</div>
+<style>
+  label.chk{display:flex;gap:8px;align-items:center;font-weight:400;margin:0 0 10px;width:100%}
+  label.chk input{width:auto}
+  .small{font-size:13px;color:#666}.acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:12px 0}
+  .nums div{background:#f1f5f0;border-radius:10px;padding:12px;font-size:13px;color:#555}
+  .nums span{display:block;font-size:22px;font-weight:700;color:#223}
+</style>
+{% endblock %}
